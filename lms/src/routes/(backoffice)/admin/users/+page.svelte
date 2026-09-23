@@ -141,7 +141,7 @@
 	async function resetPassword(userId: string, username: string) {
 		const newPass = prompt(`Reset password untuk "${username}"\nMasukkan password baru (min 6 karakter):`);
 		if (!newPass || newPass.length < 6) {
-			if (newPass !== null) alert('Password minimal 6 karakter');
+			if (newPass !== null) toast.error('Password minimal 6 karakter');
 			return;
 		}
 		try {
@@ -151,10 +151,10 @@
 				body: JSON.stringify({ password: newPass }),
 			});
 			const json = await res.json();
-			if (json.success) alert(`✅ Password "${username}" berhasil direset`);
-			else alert(`❌ ${json.error}`);
+			if (json.success) toast.success(`Password "${username}" berhasil direset`);
+			else toast.error(json.error);
 		} catch {
-			alert('❌ Gagal reset password');
+			toast.error('Gagal reset password');
 		}
 	}
 

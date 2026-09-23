@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
-	import { Button, Card, CardContent, EmptyState, PageHeader, Spinner, Badge, Select } from '$lib/components/ui';
+	import { Button, Card, CardContent, EmptyState, PageHeader, Spinner, Badge, Select, toast } from '$lib/components/ui';
 
 	let courses = $state<any[]>([]);
 	let loading = $state(true);
@@ -69,9 +69,9 @@
 				load();
 				location.href = `/instructor/courses/${json.data.id}`;
 			} else {
-				alert(json.error || 'Gagal membuat kursus');
+				toast.error(json.error || 'Gagal membuat kursus');
 			}
-		} catch { alert('Gagal membuat kursus'); } finally {
+		} catch { toast.error('Gagal membuat kursus'); } finally {
 			creating = false;
 		}
 	}

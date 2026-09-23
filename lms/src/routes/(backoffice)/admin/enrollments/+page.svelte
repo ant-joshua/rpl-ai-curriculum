@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Badge, Button, Card, CardContent, DataTable, EmptyState, PageHeader, SearchBar, Select, Pagination, FilterBar } from '$lib/components/ui';
+	import { Badge, Button, Card, CardContent, DataTable, EmptyState, PageHeader, SearchBar, Select, Pagination, FilterBar, toast } from '$lib/components/ui';
 	import type { ColumnDef } from '@tanstack/svelte-table';
 
 	let enrollments: any[] = $state([]);
@@ -123,8 +123,8 @@
 			if (json.success) {
 				confirmDelete = null;
 				loadData();
-			} else alert(json.error || 'Gagal menghapus');
-		} catch { alert('Network error'); }
+			} else toast.error(json.error || 'Gagal menghapus');
+		} catch { toast.error('Network error'); }
 		finally { deleting = false; }
 	}
 

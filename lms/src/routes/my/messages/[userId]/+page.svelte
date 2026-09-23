@@ -3,6 +3,7 @@
 	import { page } from '$app/stores';
 	import { api } from '$lib/utils/api';
 	import Button from '$lib/components/ui/Button.svelte';
+	import { toast } from '$lib/components/ui';
 
 	let partnerId = $derived(($page.params as any).userId);
 	let partner: any = $state(null);
@@ -45,10 +46,10 @@
 				messages = [...messages, json.data];
 				messageText = '';
 			} else {
-				alert(json.error || 'Gagal mengirim pesan');
+				toast.error(json.error || 'Gagal mengirim pesan');
 			}
 		} catch {
-			alert('Gagal mengirim pesan');
+			toast.error('Gagal mengirim pesan');
 		}
 		sending = false;
 	}

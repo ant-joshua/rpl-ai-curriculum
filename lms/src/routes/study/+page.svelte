@@ -4,7 +4,7 @@
 	import { modules } from '$lib/stores/modules';
 	import { dailyGoal } from '$lib/stores/daily-goal.svelte';
 	import { flashcards } from '$lib/stores/flashcards.svelte';
-	import { StatCard, Button } from '$lib/components/ui';
+	import { StatCard, Button, toast } from '$lib/components/ui';
 	import { onMount, onDestroy } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { reminders, type ReminderSchedule } from '$lib/stores/reminders.svelte';
@@ -191,7 +191,7 @@
 			if (granted) {
 				reminders.showNotification(t('study.notification_test_title'), t('study.notification_test_body'));
 			} else {
-				alert(''+t('study.notification_denied')+'');
+				toast.error(t('study.notification_denied'));
 			}
 		});
 	}

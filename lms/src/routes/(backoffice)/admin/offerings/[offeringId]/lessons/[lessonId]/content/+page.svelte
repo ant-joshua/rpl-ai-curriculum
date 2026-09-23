@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Button, Badge, Modal, Input, Textarea, Select, Alert, Skeleton } from '$lib/components/ui';
+	import { Button, Badge, Modal, Input, Textarea, Select, Alert, Skeleton, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	interface ContentBlock {
 		id: string;
@@ -304,30 +305,34 @@
 		}
 	}
 
-	async function deleteBlock(block: ContentBlock) {
-		if (!confirm(`Hapus content block "${block.title}"?`)) return;
-		deletingBlId = block.id;
-		try {
-			// Unlink from lesson first
-			await fetch('/api/admin/lesson-content-blocks', {
-				method: 'DELETE',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ lessonId, contentBlockId: block.id }),
-			});
-			// Delete content block
-			const res = await fetch(`/api/admin/content-blocks/${block.id}`, { method: 'DELETE' });
-			const json = await res.json();
-			if (json.success) {
-				blocks = blocks.filter(b => b.id !== block.id);
-			} else {
-				alert(json.error || 'Gagal hapus');
+	const deleteBlockConfirm = useConfirmDialog<ContentBlock>({
+		title: 'Hapus Content Block?',
+		message: (block) => `Hapus content block "${block.title}"?`,
+		confirmText: '🗑️ Hapus Block',
+		variant: 'danger',
+		onConfirm: async (block) => {
+			deletingBlId = block.id;
+			try {
+				// Unlink from lesson first
+				await fetch('/api/admin/lesson-content-blocks', {
+					method: 'DELETE',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ lessonId, contentBlockId: block.id }),
+				});
+				// Delete content block
+				const res = await fetch(`/api/admin/content-blocks/${block.id}`, { method: 'DELETE' });
+				const json = await res.json();
+				if (json.success) {
+					blocks = blocks.filter(b => b.id !== block.id);
+				} else {
+					throw new Error(json.error || 'Gagal hapus');
+				}
+			} finally {
+				deletingBlId = null;
 			}
-		} catch {
-			alert('Gagal terhubung');
-		} finally {
-			deletingBlId = null;
-		}
-	}
+		},
+		successMessage: 'Content block berhasil dihapus'
+	});
 
 	async function moveBlock(block: ContentBlock, direction: 'up' | 'down') {
 		const idx = blocks.findIndex(b => b.id === block.id);
@@ -457,7 +462,7 @@
 							<h3 class="block-title">{block.title}</h3>
 							<div class="block-actions">
 								<Button size="sm" variant="ghost" onclick={() => openEditBlock(block)}>✏️</Button>
-								<Button size="sm" variant="danger" onclick={() => deleteBlock(block)} loading={deletingBlId === block.id}>🗑️</Button>
+								<Button size="sm" variant="danger" onclick={() => deleteBlockConfirm.ask(block)} loading={deletingBlId === block.id}>🗑️</Button>
 							</div>
 						</div>
 						{#if block.body}
@@ -639,6 +644,8 @@
 		{/snippet}
 	</Modal>
 {/if}
+
+<ConfirmDialog {...deleteBlockConfirm.dialogProps} />
 
 <style>
 	.content-editor-page { max-width: 1100px; }

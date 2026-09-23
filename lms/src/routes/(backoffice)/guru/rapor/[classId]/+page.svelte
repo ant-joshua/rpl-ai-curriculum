@@ -2,7 +2,7 @@
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import { DataTable, Skeleton, EmptyState, Button, Select } from '$lib/components/ui';
+	import { DataTable, Skeleton, EmptyState, Button, Select, toast } from '$lib/components/ui';
 	import type { ColumnDef } from '@tanstack/svelte-table';
 import { t } from '$lib/stores/i18n';
 
@@ -64,9 +64,9 @@ import { t } from '$lib/stores/i18n';
 			if (json.success) {
 				loadAll();
 			} else {
-				alert(json.error || 'Gagal generate rapor');
+				toast.error(json.error || 'Gagal generate rapor');
 			}
-		} catch { alert('Gagal generate rapor'); }
+		} catch { toast.error('Gagal generate rapor'); }
 	}
 
 	async function generateAll() {

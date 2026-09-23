@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { DataTable, Button } from '$lib/components/ui';
+	import { DataTable, Button, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 	import type { ColumnDef } from '@tanstack/svelte-table';
 	import { t } from '$lib/stores/i18n';
 
@@ -43,16 +44,22 @@
 		} catch { /* ignore */ }
 	}
 
-	async function approveKrs(krsId: string) {
-		if (!confirm('Setujui KRS ini?')) return;
-		try {
+	const approveConfirm = useConfirmDialog<string>({
+		title: 'Setujui KRS Mahasiswa?',
+		message: 'Setujui rencana studi (KRS) mahasiswa ini?',
+		confirmText: 'Setujui KRS',
+		variant: 'primary',
+		onConfirm: async (krsId) => {
 			const res = await fetch(`/api/kaprodi/krs/${krsId}/approve`, { method: 'PUT' });
 			const json = await res.json();
 			if (json.success) {
 				pendingList = pendingList.filter(k => k.id !== krsId);
-			} else alert(json.error || 'Gagal menyetujui');
-		} catch { alert('Terjadi kesalahan'); }
-	}
+			} else {
+				throw new Error(json.error || 'Gagal menyetujui');
+			}
+		},
+		successMessage: 'KRS berhasil disetujui'
+	});
 
 	async function rejectKrs(krsId: string) {
 		const alasan = prompt('Alasan penolakan (opsional):');
@@ -65,8 +72,9 @@
 			const json = await res.json();
 			if (json.success) {
 				pendingList = pendingList.filter(k => k.id !== krsId);
-			} else alert(json.error || 'Gagal menolak');
-		} catch { alert('Terjadi kesalahan'); }
+				toast.info('KRS ditolak');
+			} else toast.error(json.error || 'Gagal menolak');
+		} catch { toast.error('Terjadi kesalahan'); }
 	}
 
 	function getSemesterName(id: string) {
@@ -195,7 +203,7 @@
 							{/each}
 						</div>
 						<div class="krs-actions">
-							<Button variant="primary" size="sm" onclick={() => approveKrs(krs.id)}>{t('kaprodi.approve')}</Button>
+							<Button variant="primary" size="sm" onclick={() => approveConfirm.ask(krs.id)}>{t('kaprodi.approve')}</Button>
 							<Button variant="danger" size="sm" onclick={() => rejectKrs(krs.id)}>{t('kaprodi.reject')}</Button>
 						</div>
 					</div>
@@ -225,6 +233,8 @@
 		</section>
 	{/if}
 </div>
+
+<ConfirmDialog {...approveConfirm.dialogProps} />
 
 <style>
 	.page { max-width: 960px; }

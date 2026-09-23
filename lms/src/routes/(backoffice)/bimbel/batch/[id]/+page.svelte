@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Skeleton, EmptyState, Badge, Input, Button, Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '$lib/components/ui';
+	import { Skeleton, EmptyState, Badge, Input, Button, Table, TableHeader, TableHead, TableBody, TableRow, TableCell, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 	import { page } from '$app/stores';
 	import { t } from '$lib/stores/i18n';
 
@@ -47,16 +48,22 @@
 		return new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 	}
 
-	async function unenrollStudent(studentId: string) {
-		if (!confirm('Yakin ingin mengeluarkan siswa ini dari batch?')) return;
-		try {
-			const res = await fetch(`/api/bimbel/batch/${batchId}/enroll/${studentId}`, { method: 'DELETE' });
+	const unenrollConfirm = useConfirmDialog<Student>({
+		title: 'Keluarkan Siswa dari Batch?',
+		message: (s) => `Keluarkan ${s.name} dari batch ini?`,
+		confirmText: 'Keluarkan Siswa',
+		variant: 'danger',
+		onConfirm: async (s) => {
+			const res = await fetch(`/api/bimbel/batch/${batchId}/enroll/${s.id}`, { method: 'DELETE' });
 			const json = await res.json();
 			if (json.success) {
-				students = students.filter(s => s.id !== studentId);
-			} else error = json.error || 'Gagal mengeluarkan siswa';
-		} catch { error = 'Gagal menghapus siswa'; }
-	}
+				students = students.filter(st => st.id !== s.id);
+			} else {
+				throw new Error(json.error || 'Gagal mengeluarkan siswa');
+			}
+		},
+		successMessage: 'Siswa berhasil dikeluarkan dari batch'
+	});
 
 	let enrollStudentId = $state('');
 	let showEnroll = $state(false);
@@ -175,7 +182,7 @@
 									<TableCell class="col-nis">{s.nis || '-'}</TableCell>
 									<TableCell class="col-date">{formatDate(s.joinedAt)}</TableCell>
 									<TableCell class="col-action">
-										<Button variant="danger" size="sm" onclick={() => unenrollStudent(s.id)}>{t('batch.remove')}</Button>
+										<Button variant="danger" size="sm" onclick={() => unenrollConfirm.ask(s)}>{t('batch.remove')}</Button>
 									</TableCell>
 								</TableRow>
 							{/each}
@@ -186,6 +193,8 @@
 		{/if}
 	</div>
 </div>
+
+<ConfirmDialog {...unenrollConfirm.dialogProps} />
 
 <style>
 	.page { max-width: 860px; }

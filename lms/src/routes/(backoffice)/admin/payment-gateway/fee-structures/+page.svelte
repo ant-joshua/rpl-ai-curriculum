@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { toast } from '$lib/components/ui';
 
 	let feeStructures: any[] = $state([]);
 	let loading = $state(true);
@@ -99,10 +100,10 @@
 				showModal = false;
 				loadFeeStructures();
 			} else {
-				alert(json.error || 'Gagal menyimpan');
+				toast.error(json.error || 'Gagal menyimpan');
 			}
 		} catch {
-			alert('Gagal terhubung ke server');
+			toast.error('Gagal terhubung ke server');
 		} finally {
 			saving = false;
 		}

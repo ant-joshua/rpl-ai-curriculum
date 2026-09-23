@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Badge, Button, Card, CardContent, EmptyState, Skeleton, Select } from '$lib/components/ui';
+	import { Badge, Button, Card, CardContent, EmptyState, Skeleton, Select, toast } from '$lib/components/ui';
 
 	let applications: any[] = $state([]);
 	let loading = $state(true);
@@ -45,10 +45,10 @@
 			if (json.success) {
 				applications = applications.filter(a => a.id !== id);
 			} else {
-				alert(json.error || 'Gagal menyetujui');
+				toast.error(json.error || 'Gagal menyetujui');
 			}
 		} catch {
-			alert('Gagal terhubung');
+			toast.error('Gagal terhubung');
 		} finally {
 			processingApp = null;
 		}
@@ -66,10 +66,10 @@
 			if (json.success) {
 				applications = applications.filter(a => a.id !== id);
 			} else {
-				alert(json.error || 'Gagal menolak');
+				toast.error(json.error || 'Gagal menolak');
 			}
 		} catch {
-			alert('Gagal terhubung');
+			toast.error('Gagal terhubung');
 		} finally {
 			processingApp = null;
 		}

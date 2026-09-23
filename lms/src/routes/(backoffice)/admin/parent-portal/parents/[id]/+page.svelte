@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
+	import { DataTable, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	type LinkedStudent = {
 		id: string;
@@ -89,15 +91,21 @@
 		}
 	}
 
-	async function removeLink(linkId: string) {
-		if (!confirm('Hapus tautan siswa ini?')) return;
-		try {
+	const removeLinkConfirm = useConfirmDialog<string>({
+		title: 'Hapus Tautan Siswa?',
+		message: 'Hapus tautan siswa ini dari orang tua?',
+		confirmText: '🗑️ Hapus Tautan',
+		variant: 'danger',
+		onConfirm: async (linkId) => {
 			const res = await fetch(`/api/admin/parent-portal/links/${linkId}`, { method: 'DELETE' });
 			if (res.ok) {
 				linkedStudents = linkedStudents.filter(l => l.id !== linkId);
+			} else {
+				throw new Error('Gagal menghapus tautan');
 			}
-		} catch { /* ignore */ }
-	}
+		},
+		successMessage: 'Tautan siswa berhasil dihapus'
+	});
 
 	function formatDate(dateStr: string | null): string {
 		if (!dateStr) return '-';
@@ -116,6 +124,9 @@
 	};
 
 	onMount(() => {
+		if (typeof window !== 'undefined') {
+			(window as any).__removeLink = (linkId: string) => removeLinkConfirm.ask(linkId);
+		}
 		loadParent();
 		loadLinks();
 	});
@@ -228,6 +239,8 @@ const linkColumns: ColumnDef<any, any>[] = [
 		</div>
 	{/if}
 </div>
+
+<ConfirmDialog {...removeLinkConfirm.dialogProps} />
 
 <style>
 	.pp-page { display: flex; flex-direction: column; gap: 20px; }

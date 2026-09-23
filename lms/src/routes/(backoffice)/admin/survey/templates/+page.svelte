@@ -2,7 +2,8 @@
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { Button } from '$lib/components/ui';
+	import { Button, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	let loading = $state(true);
 	let error = $state('');
@@ -135,21 +136,40 @@
 		}
 	}
 
-	async function deleteTemplate(id: string) {
-		if (!confirm('Hapus template ini? Semua pertanyaan terkait akan ikut terhapus.')) return;
-		try {
+	const deleteTemplateConfirm = useConfirmDialog<string>({
+		title: 'Hapus Template Survey?',
+		message: 'Hapus template ini? Semua pertanyaan terkait akan ikut terhapus.',
+		confirmText: '🗑️ Hapus Template',
+		variant: 'danger',
+		onConfirm: async (id) => {
 			const res = await fetch(`/api/admin/survey/templates/${id}`, { method: 'DELETE' });
 			const json = await res.json();
 			if (json.success) {
 				if (selectedTemplateId === id) { selectedTemplateId = null; questions = []; }
 				await loadTemplates();
 			} else {
-				error = json.error || 'Gagal menghapus template';
+				throw new Error(json.error || 'Gagal menghapus template');
 			}
-		} catch {
-			error = 'Gagal terhubung ke server';
-		}
-	}
+		},
+		successMessage: 'Template survey berhasil dihapus'
+	});
+
+	const deleteQuestionConfirm = useConfirmDialog<string>({
+		title: 'Hapus Pertanyaan?',
+		message: 'Hapus pertanyaan ini dari survey?',
+		confirmText: '🗑️ Hapus',
+		variant: 'danger',
+		onConfirm: async (id) => {
+			const res = await fetch(`/api/admin/survey/questions/${id}`, { method: 'DELETE' });
+			const json = await res.json();
+			if (json.success && selectedTemplateId) {
+				await fetchQuestions(selectedTemplateId);
+			} else {
+				throw new Error(json.error || 'Gagal menghapus pertanyaan');
+			}
+		},
+		successMessage: 'Pertanyaan berhasil dihapus'
+	});
 
 	// Question operations
 	async function openAddQuestion(templateId: string) {
@@ -220,21 +240,6 @@
 			error = 'Gagal terhubung ke server';
 		} finally {
 			saving = false;
-		}
-	}
-
-	async function deleteQuestion(id: string) {
-		if (!confirm('Hapus pertanyaan ini?')) return;
-		try {
-			const res = await fetch(`/api/admin/survey/questions/${id}`, { method: 'DELETE' });
-			const json = await res.json();
-			if (json.success && selectedTemplateId) {
-				await fetchQuestions(selectedTemplateId);
-			} else {
-				error = json.error || 'Gagal menghapus pertanyaan';
-			}
-		} catch {
-			error = 'Gagal terhubung ke server';
 		}
 	}
 
@@ -426,7 +431,7 @@
 						<div class="t-actions">
 							<Button class="btn-small" onclick={() => openAddQuestion(t.id)}>+ Pertanyaan</Button>
 							<Button class="btn-small" onclick={() => openEdit(t)}>{t('common.edit')}</Button>
-							<Button variant="danger" class="btn-small" onclick={() => deleteTemplate(t.id)}>{t('common.delete')}</Button>
+							<Button variant="danger" class="btn-small" onclick={() => deleteTemplateConfirm.ask(t.id)}>{t('common.delete')}</Button>
 						</div>
 					</div>
 
@@ -458,7 +463,7 @@
 												<Button class="btn-icon" onclick={() => moveQuestion(q.id, -1)} disabled={i === 0}>↑</Button>
 												<Button class="btn-icon" onclick={() => moveQuestion(q.id, 1)} disabled={i === questions.length - 1}>↓</Button>
 												<Button class="btn-icon" onclick={() => openEditQuestion(q)}>✏️</Button>
-												<Button class="btn-icon btn-icon-danger" onclick={() => deleteQuestion(q.id)}>🗑️</Button>
+												<Button class="btn-icon btn-icon-danger" onclick={() => deleteQuestionConfirm.ask(q.id)}>🗑️</Button>
 											</div>
 										</div>
 									{/each}
@@ -480,6 +485,9 @@
 		</div>
 	{/if}
 </div>
+
+<ConfirmDialog {...deleteTemplateConfirm.dialogProps} />
+<ConfirmDialog {...deleteQuestionConfirm.dialogProps} />
 
 <style>
 	.page { max-width: 1100px; }

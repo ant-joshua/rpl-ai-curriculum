@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
-	import { PageHeader, Button, Spinner, EmptyState, Alert, Select, Textarea } from '$lib/components/ui';
+	import { PageHeader, Button, Spinner, EmptyState, Alert, Select, Textarea, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 	import { parseMarkdown } from '$lib/utils/markdown';
 	import { SpeechReader } from '$lib/speech';
 
@@ -33,7 +34,7 @@
 		if (!browser) return;
 		const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 		if (!SR) {
-			alert('Browser tidak mendukung voice input. Coba Chrome/Edge.');
+			toast.error('Browser tidak mendukung voice input. Coba Chrome/Edge.');
 			return;
 		}
 		if (recording) {
@@ -132,14 +133,23 @@
 		} finally { sending = false; }
 	}
 
-	async function deleteThread(id: string) {
-		if (!confirm('Hapus thread ini?')) return;
-		try {
-			await fetch(`/api/aiedu/chat/${id}`, { method: 'DELETE' });
-			if (activeThread?.id === id) { activeThread = null; messages = []; }
-			loadThreads();
-		} catch { /* ignore */ }
-	}
+	const deleteThreadConfirm = useConfirmDialog<string>({
+		title: 'Hapus Thread Percakapan?',
+		message: 'Hapus thread percakapan ini beserta seluruh pesannya?',
+		confirmText: '🗑️ Hapus Thread',
+		variant: 'danger',
+		onConfirm: async (id) => {
+			const res = await fetch(`/api/aiedu/chat/${id}`, { method: 'DELETE' });
+			const json = await res.json();
+			if (json.success) {
+				if (activeThread?.id === id) { activeThread = null; messages = []; }
+				loadThreads();
+			} else {
+				throw new Error(json.error || 'Gagal menghapus thread');
+			}
+		},
+		successMessage: 'Thread berhasil dihapus'
+	});
 
 	function scrollBottom() {
 		setTimeout(() => {
@@ -158,14 +168,14 @@
 				body: JSON.stringify({}),
 			});
 			const json = await res.json();
-			if (json.success) alert('Disimpan ke Bank Materi ✅');
-			else alert(json.error || 'Gagal simpan');
-		} catch { alert('Gagal simpan ke bank'); }
+			if (json.success) toast.success('Disimpan ke Bank Materi');
+			else toast.error(json.error || 'Gagal simpan');
+		} catch { toast.error('Gagal simpan ke bank'); }
 	}
 
 	function speakMessage(content: string) {
 		if (!reader || !reader.isSupported()) {
-			alert('Browser tidak mendukung text-to-speech');
+			toast.error('Browser tidak mendukung text-to-speech');
 			return;
 		}
 		if (reader.speaking) {
@@ -218,7 +228,7 @@
 							<span class="thread-meta">{t.subject || '—'} · {t.message_count} pesan</span>
 							{#if t.curriculum_name}<span class="thread-cur">{t.curriculum_name}</span>{/if}
 						</Button>
-						<Button variant="danger" size="sm" class="thread-del" onclick={() => deleteThread(t.id)} title="Hapus">🗑</Button>
+						<Button variant="danger" size="sm" class="thread-del" onclick={() => deleteThreadConfirm.ask(t.id)} title="Hapus">🗑</Button>
 					</div>
 				{/each}
 			{/if}
@@ -270,6 +280,8 @@
 		{/if}
 	</section>
 </div>
+
+<ConfirmDialog {...deleteThreadConfirm.dialogProps} />
 
 <style>
 	.mb { margin-bottom: 16px; }

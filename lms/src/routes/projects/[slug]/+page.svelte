@@ -3,6 +3,7 @@
 	import { browser } from '$app/environment';
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
+	import { toast } from '$lib/components/ui';
 
 	let { data } = $props();
 	let project = $derived(data.project);
@@ -138,10 +139,10 @@
 			if (json.success && json.data?.publicUrl) {
 				goto(json.data.publicUrl);
 			} else {
-				alert(json.error || 'Gagal membuat dokumen portfolio.');
+				toast.error(json.error || 'Gagal membuat dokumen portfolio.');
 			}
 		} catch (e: any) {
-			alert('Error: ' + e.message);
+			toast.error('Error: ' + e.message);
 		} finally {
 			completingProject = false;
 		}

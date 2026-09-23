@@ -2,7 +2,8 @@
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
-	import { PageHeader, Card, CardContent, Button, Spinner, EmptyState } from '$lib/components/ui';
+	import { PageHeader, Card, CardContent, Button, Spinner, EmptyState, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 	import { parseMarkdown } from '$lib/utils/markdown';
 
 	let doc = $state<any>(null);
@@ -35,15 +36,22 @@
 		URL.revokeObjectURL(url);
 	}
 
-	async function remove() {
-		if (!confirm('Hapus dokumen ini dari bank?')) return;
-		try {
+	const removeConfirm = useConfirmDialog({
+		title: 'Hapus Dokumen?',
+		message: 'Hapus dokumen ini dari bank materi?',
+		confirmText: '🗑️ Hapus Dokumen',
+		variant: 'danger',
+		onConfirm: async () => {
 			const res = await fetch(`/api/aiedu/bank/${docId}`, { method: 'DELETE' });
 			const json = await res.json();
-			if (json.success) { alert('Dihapus ✅'); window.location.href = '/aiedu'; }
-			else alert(json.error || 'Gagal hapus');
-		} catch { alert('Gagal hapus'); }
-	}
+			if (json.success) {
+				toast.success('Dokumen berhasil dihapus');
+				window.location.href = '/aiedu';
+			} else {
+				throw new Error(json.error || 'Gagal menghapus');
+			}
+		}
+	});
 
 	const docTypeToGen: Record<string, string> = {
 		atp: 'atp', modul_ajar: 'modul_ajar', lkpd: 'lkpd', soal: 'soal', rubrik: 'rubrik', ppt: 'ppt',
@@ -65,7 +73,7 @@
 			</a>
 		{/if}
 		{#if doc.owner_id}
-			<Button size="sm" variant={'danger' as any} onclick={remove}>🗑 Hapus</Button>
+			<Button size="sm" variant={'danger' as any} onclick={() => removeConfirm.ask(doc)}>🗑 Hapus</Button>
 		{/if}
 		<a class="back-link" href="/aiedu">← Kembali ke Bank Materi</a>
 	</div>
@@ -75,6 +83,8 @@
 		</CardContent>
 	</Card>
 {/if}
+
+<ConfirmDialog {...removeConfirm.dialogProps} />
 
 <style>
 	.center { display: flex; justify-content: center; padding: 40px; }

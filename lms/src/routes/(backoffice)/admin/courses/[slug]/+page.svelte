@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Button, Badge, Card, CardHeader, CardContent, Modal, Input, Select, Alert, EmptyState, Skeleton } from '$lib/components/ui';
+	import { Button, Badge, Card, CardHeader, CardContent, Modal, Input, Select, Alert, EmptyState, Skeleton, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	let course = $state<any>(null);
 	let offerings = $state<any[]>([]);
@@ -139,23 +140,48 @@
 		}
 	}
 
-	async function deleteOffering(id: string) {
-		if (!confirm('Hapus offering ini? Semua lesson terkait akan kehilangan referensi.')) return;
-		deletingOfId = id;
-		try {
-			const res = await fetch(`/api/admin/course-offerings/${id}`, { method: 'DELETE' });
+	const deleteOfferingConfirm = useConfirmDialog<string>({
+		title: 'Hapus Offering?',
+		message: 'Hapus offering ini? Semua lesson terkait akan kehilangan referensi.',
+		confirmText: '🗑️ Hapus Offering',
+		variant: 'danger',
+		onConfirm: async (id) => {
+			deletingOfId = id;
+			try {
+				const res = await fetch(`/api/admin/course-offerings/${id}`, { method: 'DELETE' });
+				const json = await res.json();
+				if (json.success) {
+					offerings = offerings.filter(o => o.id !== id);
+				} else {
+					throw new Error(json.error || 'Gagal hapus');
+				}
+			} finally {
+				deletingOfId = null;
+			}
+		},
+		successMessage: 'Offering berhasil dihapus'
+	});
+
+	const deletePrereqConfirm = useConfirmDialog<any>({
+		title: 'Hapus Prasyarat?',
+		message: 'Hapus prasyarat ini dari mata kuliah?',
+		confirmText: '🗑️ Hapus Prasyarat',
+		variant: 'danger',
+		onConfirm: async (prereq) => {
+			const res = await fetch(`/api/admin/courses/${slug}/prerequisites`, {
+				method: 'DELETE',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ id: prereq.id }),
+			});
 			const json = await res.json();
 			if (json.success) {
-				offerings = offerings.filter(o => o.id !== id);
+				prerequisites = prerequisites.filter((p: any) => p.id !== prereq.id);
 			} else {
-				alert(json.error || 'Gagal hapus');
+				throw new Error(json.error || 'Gagal menghapus');
 			}
-		} catch {
-			alert('Gagal terhubung');
-		} finally {
-			deletingOfId = null;
-		}
-	}
+		},
+		successMessage: 'Prasyarat berhasil dihapus'
+	});
   import { t } from '$lib/stores/i18n';
 </script>
 
@@ -223,7 +249,7 @@
 									📖 Kelola Lesson
 								</Button>
 								<Button size="sm" variant="ghost" onclick={() => openEditOffering(offering)}>✏️</Button>
-								<Button size="sm" variant="danger" onclick={() => deleteOffering(offering.id)} loading={deletingOfId === offering.id}>🗑️</Button>
+								<Button size="sm" variant="danger" onclick={() => deleteOfferingConfirm.ask(offering.id)} loading={deletingOfId === offering.id}>🗑️</Button>
 							</div>
 						</div>
 					{/each}
@@ -253,18 +279,7 @@
 									<span class="prereq-slug">/{prereq.prerequisite_slug}</span>
 								</div>
 							</div>
-							<Button size="sm" variant="danger" onclick={async () => {
-								if (!confirm('Hapus prasyarat ini?')) return;
-								const res = await fetch(`/api/admin/courses/${slug}/prerequisites`, {
-									method: 'DELETE',
-									headers: { 'Content-Type': 'application/json' },
-									body: JSON.stringify({ id: prereq.id }),
-								});
-								const json = await res.json();
-								if (json.success) {
-									prerequisites = prerequisites.filter((p: any) => p.id !== prereq.id);
-								}
-							}}>🗑️</Button>
+							<Button size="sm" variant="danger" onclick={() => deletePrereqConfirm.ask(prereq)}>🗑️</Button>
 						</div>
 					{/each}
 				</div>
@@ -272,6 +287,9 @@
 		</section>
 	{/if}
 </div>
+
+<ConfirmDialog {...deleteOfferingConfirm.dialogProps} />
+<ConfirmDialog {...deletePrereqConfirm.dialogProps} />
 
 {#if showOfferingModal}
 	<Modal
@@ -326,10 +344,10 @@
 						prerequisites = [...prerequisites, json.data];
 						showPrereqModal = false;
 					} else {
-						alert(json.error || 'Gagal');
+						toast.error(json.error || 'Gagal');
 					}
 				} catch {
-					alert('Gagal terhubung');
+					toast.error('Gagal terhubung');
 				} finally {
 					prereqLoading = false;
 				}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Badge, Button, Card, CardContent, EmptyState, Input, PageHeader, Select, StatCard, Table, TableHeader, TableHead, TableBody, TableRow, TableCell, Textarea } from '$lib/components/ui';
+	import { Badge, Button, Card, CardContent, EmptyState, Input, PageHeader, Select, StatCard, Table, TableHeader, TableHead, TableBody, TableRow, TableCell, Textarea, toast } from '$lib/components/ui';
 import { DataTable } from '$lib/components/ui';
 import type { ColumnDef } from '@tanstack/svelte-table';
 
@@ -139,8 +139,8 @@ import type { ColumnDef } from '@tanstack/svelte-table';
 			const res = await fetch(`/api/admin/assignments/${id}`, { method: 'DELETE' });
 			const json = await res.json();
 			if (json.success) { confirmDelete = null; loadData(); }
-			else alert(json.error || 'Gagal menghapus');
-		} catch { alert('Network error'); }
+			else toast.error(json.error || 'Gagal menghapus');
+		} catch { toast.error('Network error'); }
 	}
 
 	async function loadSubmissions(assignmentId: string) {
@@ -167,8 +167,8 @@ import type { ColumnDef } from '@tanstack/svelte-table';
 			if (json.success) {
 				gradeId = null;
 				if (showSubmissions) loadSubmissions(showSubmissions);
-			} else alert(json.error || 'Gagal menilai');
-		} catch { alert('Network error'); }
+			} else toast.error(json.error || 'Gagal menilai');
+		} catch { toast.error('Network error'); }
 		finally { grading = false; }
 	}
 

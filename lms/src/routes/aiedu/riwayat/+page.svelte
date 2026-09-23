@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
-	import { PageHeader, Button, Card, CardContent, Spinner, EmptyState, Badge, Alert } from '$lib/components/ui';
+	import { PageHeader, Button, Card, CardContent, Spinner, EmptyState, Badge, Alert, toast } from '$lib/components/ui';
 	import { parseMarkdown } from '$lib/utils/markdown';
 
 	let items = $state<any[]>([]);
@@ -39,9 +39,9 @@
 				headers: { 'Content-Type': 'application/json' },
 			});
 			const json = await res.json();
-			if (json.success) alert('Disimpan ke Bank Materi ✅');
-			else alert(json.error || 'Gagal simpan');
-		} catch { alert('Gagal simpan'); }
+			if (json.success) toast.success('Disimpan ke Bank Materi');
+			else toast.error(json.error || 'Gagal simpan');
+		} catch { toast.error('Gagal simpan'); }
 	}
 
 	function downloadMd() {

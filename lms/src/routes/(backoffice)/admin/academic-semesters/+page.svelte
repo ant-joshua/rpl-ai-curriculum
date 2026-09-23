@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Button, Card, DataTable, Input, Select } from '$lib/components/ui';
+	import { Button, Card, DataTable, Input, Select, toast } from '$lib/components/ui';
 	import type { ColumnDef } from '@tanstack/svelte-table';
 
 	let semesterList: any[] = $state([]);
@@ -66,8 +66,8 @@
 			const json = await res.json();
 			if (json.success) {
 				semesterList = semesterList.map(s => ({ ...s, is_active: s.id === id }));
-			} else alert(json.error || 'Gagal mengaktifkan');
-		} catch { alert('Terjadi kesalahan'); }
+			} else toast.error(json.error || 'Gagal mengaktifkan');
+		} catch { toast.error('Terjadi kesalahan'); }
 	}
 
 	function getSemesterLabel(s: string): string {

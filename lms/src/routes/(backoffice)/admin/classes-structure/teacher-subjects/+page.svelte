@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Button, DataTable, Input, Select } from '$lib/components/ui';
+	import { Button, DataTable, Input, Select, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 	import type { ColumnDef } from '@tanstack/svelte-table';
 
 	let assignments: any[] = $state([]);
@@ -23,7 +24,24 @@
 	let saving = $state(false);
 	let saveError = $state('');
 
-	onMount(() => { if (browser) { (window as any).__deleteAssignment = deleteAssignment; loadData(); } });
+	const deleteConfirm = useConfirmDialog<string>({
+		title: 'Hapus Penugasan Guru-Mapel?',
+		message: 'Yakin hapus penugasan guru-mapel ini?',
+		confirmText: '🗑️ Hapus Penugasan',
+		variant: 'danger',
+		onConfirm: async (id) => {
+			const res = await fetch(`/api/admin/classes-structure/teacher-subjects/${id}`, { method: 'DELETE' });
+			const json = await res.json();
+			if (json.success) {
+				assignments = assignments.filter(a => a.id !== id);
+			} else {
+				throw new Error(json.error || 'Gagal menghapus penugasan');
+			}
+		},
+		successMessage: 'Penugasan berhasil dihapus'
+	});
+
+	onMount(() => { if (browser) { (window as any).__deleteAssignment = (id: string) => deleteConfirm.ask(id); loadData(); } });
 
 	async function loadData() {
 		loading = true; error = '';
@@ -95,15 +113,6 @@
 			} else saveError = json.error || 'Gagal menyimpan';
 		} catch { saveError = 'Terjadi kesalahan'; }
 		finally { saving = false; }
-	}
-
-	async function deleteAssignment(id: string) {
-		if (!confirm('Yakin hapus penugasan ini?')) return;
-		try {
-			const res = await fetch(`/api/admin/classes-structure/teacher-subjects/${id}`, { method: 'DELETE' });
-			const json = await res.json();
-			if (json.success) assignments = assignments.filter(a => a.id !== id);
-		} catch { /* ignore */ }
 	}
 
 	const columns: ColumnDef<any, any>[] = [
@@ -205,6 +214,8 @@
 		</div>
 	</div>
 {/if}
+
+<ConfirmDialog {...deleteConfirm.dialogProps} />
 
 <style>
 	.page { max-width: 1000px; }

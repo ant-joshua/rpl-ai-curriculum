@@ -113,7 +113,7 @@ import { t } from '$lib/stores/i18n';
 		title: 'Unlock Rapor?',
 		message: 'Unlock rapor ini? Status akan kembali menjadi draft.',
 		confirmText: 'Unlock',
-		variant: 'secondary',
+		variant: 'primary',
 		onConfirm: async () => {
 			try {
 				const res = await fetch('/api/guru/rapor/unlock', {
@@ -433,6 +433,9 @@ import { t } from '$lib/stores/i18n';
 		</div>
 	{/if}
 </div>
+
+<ConfirmDialog {...finalizeConfirm.dialogProps} />
+<ConfirmDialog {...unlockConfirm.dialogProps} />
 
 <style>
 	.page { max-width: 1000px; }

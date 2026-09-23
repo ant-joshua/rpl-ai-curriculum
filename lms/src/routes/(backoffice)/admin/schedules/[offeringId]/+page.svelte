@@ -1,7 +1,8 @@
 <script lang="ts">
   import { browser } from '$app/environment';
   import { onMount } from 'svelte';
-  import { Button, Card, CardHeader, CardContent, Modal, Input, Textarea, Select, Alert, EmptyState, Skeleton } from '$lib/components/ui';
+  import { Button, Card, CardHeader, CardContent, Modal, Input, Textarea, Select, Alert, EmptyState, Skeleton, ConfirmDialog, toast } from '$lib/components/ui';
+  import { useConfirmDialog } from '$lib/composables';
 
   let { data }: { data: { offeringId?: string } } = $props();
 
@@ -133,18 +134,22 @@
     }
   }
 
-  async function deleteSchedule(id: string) {
-    if (!confirm('Hapus jadwal ini?')) return;
-    try {
+  const deleteScheduleConfirm = useConfirmDialog<string>({
+    title: 'Hapus Jadwal?',
+    message: 'Hapus jadwal ini? Tindakan tidak bisa dibatalkan.',
+    confirmText: '🗑️ Hapus Jadwal',
+    variant: 'danger',
+    onConfirm: async (id) => {
       const res = await fetch(`/api/admin/schedules/${id}`, { method: 'DELETE' });
       const json = await res.json();
       if (json.success) {
         schedules = schedules.filter((s: any) => s.id !== id);
+      } else {
+        throw new Error(json.error || 'Gagal menghapus jadwal');
       }
-    } catch {
-      alert('Gagal terhubung');
-    }
-  }
+    },
+    successMessage: 'Jadwal berhasil dihapus'
+  });
 
   function formatDateTime(dt: string): string {
     if (!dt) return '';
@@ -222,7 +227,7 @@
             </div>
             <div class="schedule-actions">
               <Button size="sm" variant="ghost" onclick={() => openEdit(s)}>✏️</Button>
-              <Button size="sm" variant="danger" onclick={() => deleteSchedule(s.id)}>🗑️</Button>
+              <Button size="sm" variant="danger" onclick={() => deleteScheduleConfirm.ask(s.id)}>🗑️</Button>
             </div>
           </div>
         {/each}
@@ -251,9 +256,11 @@
       <Button onclick={saveSchedule} loading={sSaving}>{editingSchedule ? 'Simpan' : 'Buat'}</Button>
     {/snippet}
   </Modal>
-{/if}
+  {/if}
 
-<style>
+  <ConfirmDialog {...deleteScheduleConfirm.dialogProps} />
+
+  <style>
   .schedules-page { max-width: 900px; }
   .breadcrumb { font-size: 13px; color: var(--text-secondary); margin-bottom: 16px; }
   .breadcrumb a { color: var(--accent); text-decoration: none; }

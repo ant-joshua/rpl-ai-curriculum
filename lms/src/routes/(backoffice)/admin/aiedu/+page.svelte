@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
-	import { PageHeader, Card, CardContent, CardHeader, CardTitle, Button, Spinner, Badge, Select, Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '$lib/components/ui';
+	import { PageHeader, Card, CardContent, CardHeader, CardTitle, Button, Spinner, Badge, Select, Table, TableHeader, TableHead, TableBody, TableRow, TableCell, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	let loading = $state(true);
 	let stats = $state<any>(null);
@@ -41,15 +42,22 @@
 		} catch { /* ignore */ } finally { loadingDocs = false; }
 	}
 
-	async function delDoc(id: string) {
-		if (!confirm('Hapus dokumen ini?')) return;
-		try {
+	const delDocConfirm = useConfirmDialog<string>({
+		title: 'Hapus Dokumen?',
+		message: 'Hapus dokumen ini dari sistem AI Edu?',
+		confirmText: '🗑️ Hapus',
+		variant: 'danger',
+		onConfirm: async (id) => {
 			const res = await fetch(`/api/admin/aiedu/documents/${id}`, { method: 'DELETE' });
 			const json = await res.json();
-			if (json.success) loadDocs();
-			else alert(json.error || 'Gagal');
-		} catch { alert('Gagal hapus'); }
-	}
+			if (json.success) {
+				loadDocs();
+			} else {
+				throw new Error(json.error || 'Gagal menghapus dokumen');
+			}
+		},
+		successMessage: 'Dokumen berhasil dihapus'
+	});
 
 	onMount(() => {
 		if (!browser) return;
@@ -160,7 +168,7 @@
 							<TableCell>{typeLabels[d.doc_type] || d.doc_type}</TableCell>
 							<TableCell><Badge variant={d.source === 'seed' ? 'info' : 'primary'}>{d.source}</Badge></TableCell>
 							<TableCell>{d.owner_name || '-'}</TableCell>
-							<TableCell><Button size="sm" variant={'danger' as any} onclick={() => delDoc(d.id)}>🗑</Button></TableCell>
+							<TableCell><Button size="sm" variant={'danger' as any} onclick={() => delDocConfirm.ask(d.id)}>🗑</Button></TableCell>
 						</TableRow>
 					{/each}
 				</TableBody>
@@ -169,6 +177,8 @@
 		</div>
 	{/if}
 {/if}
+
+<ConfirmDialog {...delDocConfirm.dialogProps} />
 
 <style>
 	.tabs { display: flex; gap: 8px; margin-bottom: 18px; }

@@ -2,7 +2,8 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
-	import { Badge, Button, Card, Textarea } from '$lib/components/ui';
+	import { Badge, Button, Card, Textarea, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	let tenant: any = null;
 	let loading = true;
@@ -92,13 +93,21 @@
 		}
 	}
 
-	async function deleteTenant() {
-		if (!confirm('Yakin hapus tenant ini? Data terkait akan ikut terhapus.')) return;
-		const res = await fetch(`/api/admin/tenants/${tenantId}`, { method: 'DELETE' });
-		if (res.ok) {
-			goto('/admin/tenants');
+	const deleteTenantConfirm = useConfirmDialog({
+		title: 'Hapus Tenant?',
+		message: 'Yakin hapus tenant ini? Data terkait akan ikut terhapus.',
+		confirmText: '🗑️ Hapus Tenant',
+		variant: 'danger',
+		onConfirm: async () => {
+			const res = await fetch(`/api/admin/tenants/${tenantId}`, { method: 'DELETE' });
+			if (res.ok) {
+				toast.success('Tenant berhasil dihapus');
+				goto('/admin/tenants');
+			} else {
+				throw new Error('Gagal menghapus tenant');
+			}
 		}
-	}
+	});
   import { t } from '$lib/stores/i18n';
 </script>
 
@@ -121,7 +130,7 @@
 				<Button class="btn-small" onclick={toggleActive}>
 					{tenant.is_active ? 'Nonaktifkan' : 'Aktifkan'}
 				</Button>
-				<Button variant="danger" class="btn-small" onclick={deleteTenant}>{t('common.delete')}</Button>
+				<Button variant="danger" class="btn-small" onclick={() => deleteTenantConfirm.ask(tenantId)}>{t('common.delete')}</Button>
 			</div>
 		</div>
 
@@ -173,6 +182,8 @@
 		</Card>
 	{/if}
 </div>
+
+<ConfirmDialog {...deleteTenantConfirm.dialogProps} />
 
 <script context="module" lang="ts">
 	let gradeWeights = $state({ ph: 60, pts: 20, pas: 20 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { toast } from '$lib/components/ui';
 	let { data } = $props();
 	let portfolio = $derived(data.portfolio);
 
@@ -13,7 +14,7 @@
 
 	function copyProfileLink() {
 		navigator.clipboard.writeText(window.location.href);
-		alert('Tautan portfolio berhasil disalin ke clipboard!');
+		toast.success('Tautan portfolio berhasil disalin ke clipboard!');
 	}
 </script>
 

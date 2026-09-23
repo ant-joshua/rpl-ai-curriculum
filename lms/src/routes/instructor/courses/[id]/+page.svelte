@@ -88,11 +88,11 @@
 			const json = await res.json();
 			if (json.success) {
 				load();
-				alert('Perubahan tersimpan ✅');
+				toast.success('Perubahan tersimpan');
 			} else {
-				alert(json.error || 'Gagal menyimpan');
+				toast.error(json.error || 'Gagal menyimpan');
 			}
-		} catch { alert('Gagal menyimpan'); } finally {
+		} catch { toast.error('Gagal menyimpan'); } finally {
 			saving = false;
 		}
 	}
@@ -146,8 +146,8 @@
 			});
 			const json = await res.json();
 			if (json.success) { loadLessonDocs(); showAttachDoc = false; }
-			else alert(json.error || 'Gagal attach');
-		} catch { alert('Gagal attach'); } finally { attachingDoc = ''; }
+			else toast.error(json.error || 'Gagal attach');
+			} catch { toast.error('Gagal attach'); } finally { attachingDoc = ''; }
 	}
 
 	async function detachDoc(linkId: string) {
@@ -158,8 +158,8 @@
 			});
 			const json = await res.json();
 			if (json.success) loadLessonDocs();
-			else alert(json.error || 'Gagal detach');
-		} catch { alert('Gagal detach'); }
+			else toast.error(json.error || 'Gagal detach');
+			} catch { toast.error('Gagal detach'); }
 	}
 
 	const DOC_TYPE_LABELS: Record<string, string> = {

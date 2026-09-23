@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Button } from '$lib/components/ui';
+	import { Button, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	let loading = $state(true);
 	let error = $state('');
@@ -80,15 +81,22 @@
 		} finally { saving = false; }
 	}
 
-	async function deleteTemplate(t: any) {
-		if (!confirm(`Hapus template "${t.code}"?`)) return;
-		try {
+	const deleteTemplateConfirm = useConfirmDialog<any>({
+		title: 'Hapus Template Notifikasi?',
+		message: (t) => `Hapus template "${t.code}"?`,
+		confirmText: '🗑️ Hapus Template',
+		variant: 'danger',
+		onConfirm: async (t) => {
 			const res = await fetch(`/api/admin/notifications/templates/${t.id}`, { method: 'DELETE' });
 			const json = await res.json();
-			if (json.success) await loadTemplates();
-			else error = json.error || 'Gagal menghapus template';
-		} catch { error = 'Gagal terhubung ke server'; }
-	}
+			if (json.success) {
+				await loadTemplates();
+			} else {
+				throw new Error(json.error || 'Gagal menghapus template');
+			}
+		},
+		successMessage: 'Template notifikasi berhasil dihapus'
+	});
 
 	function formatDate(d: string): string {
 		if (!d) return '—';
@@ -210,13 +218,15 @@
 					</div>
 					<div class="template-actions">
 						<Button class="btn-text" onclick={() => openEdit(t)}>{t('common.edit')}</Button>
-						<Button class="btn-text btn-text-danger" onclick={() => deleteTemplate(t)}>{t('common.delete')}</Button>
+						<Button class="btn-text btn-text-danger" onclick={() => deleteTemplateConfirm.ask(t)}>{t('common.delete')}</Button>
 					</div>
 				</div>
 			{/each}
 		</div>
 	{/if}
 </div>
+
+<ConfirmDialog {...deleteTemplateConfirm.dialogProps} />
 
 <style>
 	.page { max-width: 1100px; }

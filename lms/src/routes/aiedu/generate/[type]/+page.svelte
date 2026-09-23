@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
-	import { PageHeader, Card, CardContent, Button, Spinner, Alert, Select, Textarea } from '$lib/components/ui';
+	import { PageHeader, Card, CardContent, Button, Spinner, Alert, Select, Textarea, toast } from '$lib/components/ui';
 	import { parseMarkdown } from '$lib/utils/markdown';
 
 	let { data }: { data: import('./$types').PageData } = $props();
@@ -85,14 +85,14 @@
 	function copyOutput() {
 		if (!output) return;
 		navigator.clipboard.writeText(output);
-		alert('Tersalin ke clipboard ✅');
+		toast.success('Tersalin ke clipboard');
 	}
 
 	// Import generated soal to question bank
 	let importing = $state(false);
 
 	async function importToQBank() {
-		if (!lastGenId) { alert('Generate dulu'); return; }
+		if (!lastGenId) { toast.error('Generate dulu sebelum import'); return; }
 		// Ensure saved to bank first
 		if (!output) return;
 		importing = true;
@@ -104,7 +104,7 @@
 				body: JSON.stringify({ subject: subject.trim(), curriculum_id: curriculumId || undefined }),
 			});
 			const saveJson = await saveRes.json();
-			if (!saveJson.success) { alert(saveJson.error || 'Gagal simpan ke bank'); return; }
+			if (!saveJson.success) { toast.error(saveJson.error || 'Gagal simpan ke bank'); return; }
 			const docId = saveJson.data.id;
 			// 2. Import into question bank
 			const res = await fetch('/api/aiedu/soal/import', {
@@ -113,9 +113,9 @@
 				body: JSON.stringify({ document_id: docId }),
 			});
 			const json = await res.json();
-			if (json.success) alert(`${json.data.count} soal di-import ke Question Bank ✅`);
-			else alert(json.error || 'Gagal import');
-		} catch { alert('Gagal import'); } finally { importing = false; }
+			if (json.success) toast.success(`${json.data.count} soal di-import ke Question Bank ✅`);
+			else toast.error(json.error || 'Gagal import');
+		} catch { toast.error('Gagal import'); } finally { importing = false; }
 	}
 
 	// Track last generation id for save-to-bank
@@ -149,7 +149,7 @@
 			});
 			const json = await res.json();
 			if (json.success) {
-				alert(`✅ ${json.data.count} soal berhasil dibuat dari materi dan masuk Question Bank!`);
+				toast.success(`✅ ${json.data.count} soal berhasil dibuat dari materi dan masuk Question Bank!`);
 				material = '';
 			} else {
 				error = json.error || 'Gagal generate';
@@ -174,9 +174,9 @@
 				}),
 			});
 			const json = await res.json();
-			if (json.success) alert('Disimpan ke Bank Materi ✅');
-			else alert(json.error || 'Gagal simpan');
-		} catch { alert('Gagal simpan ke bank'); } finally { savingBank = false; }
+			if (json.success) toast.success('Disimpan ke Bank Materi');
+			else toast.error(json.error || 'Gagal simpan');
+		} catch { toast.error('Gagal simpan ke bank'); } finally { savingBank = false; }
 	}
 </script>
 

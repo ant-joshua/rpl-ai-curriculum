@@ -7,7 +7,8 @@
 	import CodeEditor from '$lib/components/CodeEditor.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { addToast } from '$lib/stores/toast.svelte';
-	import { Button } from '$lib/components/ui';
+	import { Button, ConfirmDialog } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	let { data } = $props();
 	let project = $state<Project>(data.project);
@@ -170,20 +171,27 @@
 		}
 	}
 
-	async function resetProgress() {
-		if (!project || !confirm('Reset progress project ini?')) return;
-		completedSteps = [];
-		projectCompleted = false;
-		currentStepIdx = 0;
-		code = project.steps[0]?.starterCode || '';
-		verifyResult = null;
-		showHint = false;
-		await fetch(`/api/project/${project.slug}/progress`, {
-			method: 'POST',
-			headers: getAuthHeaders(),
-			body: JSON.stringify({ current_step: 0, completed_steps: [], code_state: {} }),
-		});
-	}
+	const resetConfirm = useConfirmDialog({
+		title: 'Reset Progress Project?',
+		message: 'Reset semua progress project ini? Anda akan mengulang dari langkah pertama.',
+		confirmText: '🔄 Reset Progress',
+		variant: 'danger',
+		onConfirm: async () => {
+			if (!project) return;
+			completedSteps = [];
+			projectCompleted = false;
+			currentStepIdx = 0;
+			code = project.steps[0]?.starterCode || '';
+			verifyResult = null;
+			showHint = false;
+			await fetch(`/api/project/${project.slug}/progress`, {
+				method: 'POST',
+				headers: getAuthHeaders(),
+				body: JSON.stringify({ current_step: 0, completed_steps: [], code_state: {} }),
+			});
+			addToast('Progress berhasil direset', 'info');
+		}
+	});
 </script>
 
 <svelte:head>
@@ -212,7 +220,7 @@
 		</div>
 		<div class="header-right">
 			<span class="progress-pct">{progressPct}%</span>
-			<Button variant="ghost" size="sm" class="reset-btn" onclick={resetProgress} title="Reset progress">🔄</Button>
+			<Button variant="ghost" size="sm" class="reset-btn" onclick={() => resetConfirm.ask(project)} title="Reset progress">🔄</Button>
 		</div>
 	</div>
 
@@ -246,10 +254,10 @@
 			<p>+50 XP telah diberikan.</p>
 			<div class="completed-actions">
 				<a href="/projects" class="action-btn">← Kembali ke Project Studio</a>
-				<Button variant="secondary" onclick={resetProgress}>🔄 Ulangi Project</Button>
+				<Button variant="secondary" onclick={() => resetConfirm.ask(project)}>🔄 Ulangi Project</Button>
 			</div>
 		</div>
-	{:else if currentStep}
+	{:else}
 		<div class="workspace-body">
 			<!-- Mobile tab bar (hidden on desktop) -->
 			<div class="mobile-tab-bar">
@@ -366,6 +374,8 @@
 		</div>
 	{/if}
 </div>
+
+<ConfirmDialog {...resetConfirm.dialogProps} />
 
 <style>
 	.workspace {

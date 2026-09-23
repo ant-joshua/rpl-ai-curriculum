@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Button, Badge, Modal, Input, Select, Textarea, Alert, EmptyState, Skeleton } from '$lib/components/ui';
+	import { Button, Badge, Modal, Input, Select, Textarea, Alert, EmptyState, Skeleton, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	interface Lesson {
 		id: string;
@@ -144,23 +145,27 @@
 		}
 	}
 
-	async function deleteLesson(id: string) {
-		if (!confirm('Hapus lesson ini?')) return;
-		deletingId = id;
-		try {
-			const res = await fetch(`/api/admin/lessons/${id}`, { method: 'DELETE' });
-			const json = await res.json();
-			if (json.success) {
-				lessons = lessons.filter(l => l.id !== id);
-			} else {
-				alert(json.error || 'Gagal hapus');
+	const deleteLessonConfirm = useConfirmDialog<string>({
+		title: 'Hapus Lesson?',
+		message: 'Hapus lesson ini? Semua materi di dalamnya akan terhapus.',
+		confirmText: '🗑️ Hapus Lesson',
+		variant: 'danger',
+		onConfirm: async (id) => {
+			deletingId = id;
+			try {
+				const res = await fetch(`/api/admin/lessons/${id}`, { method: 'DELETE' });
+				const json = await res.json();
+				if (json.success) {
+					lessons = lessons.filter(l => l.id !== id);
+				} else {
+					throw new Error(json.error || 'Gagal hapus');
+				}
+			} finally {
+				deletingId = null;
 			}
-		} catch {
-			alert('Gagal terhubung');
-		} finally {
-			deletingId = null;
-		}
-	}
+		},
+		successMessage: 'Lesson berhasil dihapus'
+	});
 
 	async function moveLesson(id: string, direction: 'up' | 'down') {
 		const idx = lessons.findIndex(l => l.id === id);
@@ -252,7 +257,7 @@
 								🧩 Konten
 							</Button>
 							<Button size="sm" variant="ghost" onclick={() => openEdit(lesson)}>✏️</Button>
-							<Button size="sm" variant="danger" onclick={() => deleteLesson(lesson.id)} loading={deletingId === lesson.id}>🗑️</Button>
+							<Button size="sm" variant="danger" onclick={() => deleteLessonConfirm.ask(lesson.id)} loading={deletingId === lesson.id}>🗑️</Button>
 						</div>
 					</div>
 				{/each}
@@ -291,6 +296,8 @@
 		{/snippet}
 	</Modal>
 {/if}
+
+<ConfirmDialog {...deleteLessonConfirm.dialogProps} />
 
 <style>
 	.lessons-page { max-width: 1100px; }

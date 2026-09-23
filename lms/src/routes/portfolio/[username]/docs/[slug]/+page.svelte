@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { toast } from '$lib/components/ui';
 	let { data } = $props();
 	let doc = $derived(data.document);
 	let project = $derived(data.project);
@@ -29,7 +30,7 @@
 			});
 		} else {
 			navigator.clipboard.writeText(window.location.href);
-			alert('Tautan dokumen Proof of Work berhasil disalin!');
+			toast.success('Tautan dokumen Proof of Work berhasil disalin!');
 		}
 	}
 </script>

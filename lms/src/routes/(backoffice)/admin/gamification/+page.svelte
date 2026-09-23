@@ -136,7 +136,7 @@ import type { ColumnDef } from '@tanstack/svelte-table';
 				loadBoosts();
 			} else {
 				const j = await res.json().catch(() => null);
-				alert(j?.error || 'Gagal simpan event');
+				toast.error(j?.error || 'Gagal simpan event');
 			}
 		} catch { /* ignore */ } finally {
 			savingBoost = false;

@@ -2,7 +2,8 @@
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import { Button, Badge, Table, TableHeader, TableBody, TableRow, TableCell, TableHead, Modal, Input, Textarea, EmptyState, Skeleton, Tabs } from '$lib/components/ui';
+	import { Button, Badge, Table, TableHeader, TableBody, TableRow, TableCell, TableHead, Modal, Input, Textarea, EmptyState, Skeleton, Tabs, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	let offeringId = $state('');
 	let course: any = $state(null);
@@ -156,51 +157,55 @@
 	}
 
 	// Enrollment actions
-	async function dropStudent(enrollmentId: string) {
-		if (!confirm('Remove this student from the course?')) return;
-		savingEnrollment = true;
-		enrollmentActionMsg = '';
-		try {
-			const res = await fetch(`/api/instructor/courses/${offeringId}/enrollments/${enrollmentId}`, {
-				method: 'PUT',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ status: 'dropped' }),
-			});
-			const json = await res.json();
-			if (json.success) {
-				loadCourseDetail();
-				enrollmentActionMsg = 'Student removed';
-			} else {
-				enrollmentActionMsg = json.error || 'Failed';
+	const dropStudentConfirm = useConfirmDialog<string>({
+		title: 'Remove Student from Course?',
+		message: 'Remove this student from the course? Status will change to dropped.',
+		confirmText: 'Remove Student',
+		variant: 'danger',
+		onConfirm: async (enrollmentId) => {
+			savingEnrollment = true;
+			try {
+				const res = await fetch(`/api/instructor/courses/${offeringId}/enrollments/${enrollmentId}`, {
+					method: 'PUT',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ status: 'dropped' }),
+				});
+				const json = await res.json();
+				if (json.success) {
+					loadCourseDetail();
+				} else {
+					throw new Error(json.error || 'Failed to remove student');
+				}
+			} finally {
+				savingEnrollment = false;
 			}
-		} catch {
-			enrollmentActionMsg = 'Network error';
-		} finally {
-			savingEnrollment = false;
-		}
-	}
+		},
+		successMessage: 'Student removed from course'
+	});
 
-	async function unenrollStudent(enrollmentId: string) {
-		if (!confirm('Permanently delete this enrollment?')) return;
-		savingEnrollment = true;
-		enrollmentActionMsg = '';
-		try {
-			const res = await fetch(`/api/instructor/courses/${offeringId}/enrollments/${enrollmentId}`, {
-				method: 'DELETE',
-			});
-			const json = await res.json();
-			if (json.success) {
-				loadCourseDetail();
-				enrollmentActionMsg = 'Enrollment deleted';
-			} else {
-				enrollmentActionMsg = json.error || 'Failed';
+	const unenrollStudentConfirm = useConfirmDialog<string>({
+		title: 'Permanently Delete Enrollment?',
+		message: 'Permanently delete this enrollment? This action cannot be undone.',
+		confirmText: 'Delete Enrollment',
+		variant: 'danger',
+		onConfirm: async (enrollmentId) => {
+			savingEnrollment = true;
+			try {
+				const res = await fetch(`/api/instructor/courses/${offeringId}/enrollments/${enrollmentId}`, {
+					method: 'DELETE',
+				});
+				const json = await res.json();
+				if (json.success) {
+					loadCourseDetail();
+				} else {
+					throw new Error(json.error || 'Failed to delete enrollment');
+				}
+			} finally {
+				savingEnrollment = false;
 			}
-		} catch {
-			enrollmentActionMsg = 'Network error';
-		} finally {
-			savingEnrollment = false;
-		}
-	}
+		},
+		successMessage: 'Enrollment deleted'
+	});
 
 	function fileCount(urls: string | null): number {
 		if (!urls) return 0;
@@ -411,11 +416,11 @@
 										<TableCell class="date-cell">{formatDate(e.enrolled_at)}</TableCell>
 										<TableCell class="action-cell">
 											{#if e.status === 'active'}
-												<Button size="sm" variant="outline" onclick={() => dropStudent(e.id)} disabled={savingEnrollment}>
+												<Button size="sm" variant="outline" onclick={() => dropStudentConfirm.ask(e.id)} disabled={savingEnrollment}>
 													Drop
 												</Button>
 											{/if}
-											<Button size="sm" variant="danger" onclick={() => unenrollStudent(e.id)} disabled={savingEnrollment}>
+											<Button size="sm" variant="danger" onclick={() => unenrollStudentConfirm.ask(e.id)} disabled={savingEnrollment}>
 												Remove
 											</Button>
 										</TableCell>
@@ -480,6 +485,9 @@
 		{/snippet}
 	</Modal>
 {/if}
+
+<ConfirmDialog {...dropStudentConfirm.dialogProps} />
+<ConfirmDialog {...unenrollStudentConfirm.dialogProps} />
 
 <style>
 	.course-page { max-width: 1100px; }

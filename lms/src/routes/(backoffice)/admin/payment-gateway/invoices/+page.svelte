@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-import { Button, DataTable, Input, Select, Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '$lib/components/ui';
+import { Button, DataTable, Input, Select, Table, TableHeader, TableHead, TableBody, TableRow, TableCell, toast } from '$lib/components/ui';
 import type { ColumnDef } from '@tanstack/svelte-table';
 
 	let invoices: any[] = $state([]);
@@ -94,10 +94,10 @@ import type { ColumnDef } from '@tanstack/svelte-table';
 				resetForm();
 				loadInvoices();
 			} else {
-				alert(json.error || 'Gagal membuat invoice');
+				toast.error(json.error || 'Gagal membuat invoice');
 			}
 		} catch {
-			alert('Gagal terhubung ke server');
+			toast.error('Gagal terhubung ke server');
 		} finally {
 			saving = false;
 		}
@@ -134,10 +134,10 @@ import type { ColumnDef } from '@tanstack/svelte-table';
 				showPaymentModal = false;
 				loadInvoices();
 			} else {
-				alert(json.error || 'Gagal mencatat pembayaran');
+				toast.error(json.error || 'Gagal mencatat pembayaran');
 			}
 		} catch {
-			alert('Gagal terhubung ke server');
+			toast.error('Gagal terhubung ke server');
 		} finally {
 			saving = false;
 		}

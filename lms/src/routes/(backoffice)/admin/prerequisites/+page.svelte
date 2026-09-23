@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/stores';
-	import { Alert, Button, Select, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '$lib/components/ui';
+	import { Alert, Button, Select, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	interface Offering {
 		id: string;
@@ -98,10 +99,12 @@
 		}
 	}
 
-	async function removePrerequisite(id: string) {
-		if (!confirm('Remove this prerequisite relationship?')) return;
-
-		try {
+	const removePrereqConfirm = useConfirmDialog<string>({
+		title: 'Remove Prerequisite?',
+		message: 'Remove this prerequisite relationship?',
+		confirmText: '🗑️ Remove',
+		variant: 'danger',
+		onConfirm: async (id) => {
 			const res = await fetch(`/api/admin/prerequisites/${id}`, {
 				method: 'DELETE'
 			});
@@ -109,12 +112,11 @@
 			if (json.success) {
 				window.location.reload();
 			} else {
-				error = json.error || 'Failed to remove prerequisite.';
+				throw new Error(json.error || 'Failed to remove prerequisite.');
 			}
-		} catch (e: unknown) {
-			error = e instanceof Error ? e.message : 'Network error.';
-		}
-	}
+		},
+		successMessage: 'Prerequisite removed'
+	});
   import { t } from '$lib/stores/i18n';
 </script>
 
@@ -194,7 +196,7 @@
 							<TableCell class="arrow">→</TableCell>
 							<TableCell>{prereq.dependent_title || getLessonTitle(prereq.dependent_id)}</TableCell>
 							<TableCell>
-								<Button variant="danger" size="sm" onclick={() => removePrerequisite(prereq.id)}>
+								<Button variant="danger" size="sm" onclick={() => removePrereqConfirm.ask(prereq.id)}>
 									🗑️ Remove
 								</Button>
 							</TableCell>
@@ -205,6 +207,8 @@
 		{/if}
 	</div>
 </div>
+
+<ConfirmDialog {...removePrereqConfirm.dialogProps} />
 
 <style>
 	.prereqs-page {

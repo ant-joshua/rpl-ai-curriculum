@@ -86,9 +86,12 @@
     submitting = false;
   }
 
-  async function deleteAnnouncement(id: string) {
-    if (!confirm('Hapus pengumuman ini?')) return;
-    try {
+  const deleteConfirm = useConfirmDialog<string>({
+    title: 'Hapus Pengumuman?',
+    message: 'Hapus pengumuman ini? Tindakan tidak dapat dibatalkan.',
+    confirmText: '🗑️ Hapus',
+    variant: 'danger',
+    onConfirm: async (id) => {
       const res = await fetch('/api/announcements', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json', 'x-admin': adminToken },
@@ -97,9 +100,12 @@
       const json = await res.json();
       if (json.success) {
         announcements = announcements.filter(a => a.id !== id);
+      } else {
+        throw new Error(json.error || 'Gagal menghapus');
       }
-    } catch {}
-  }
+    },
+    successMessage: 'Pengumuman berhasil dihapus'
+  });
 
   function priorityBadge(p: string) {
     if (p === 'high') return { class: 'badge-high', label: '🔥 Penting' };
@@ -156,7 +162,7 @@
               <span class="priority-badge {priorityBadge(ann.priority).class}">{priorityBadge(ann.priority).label}</span>
             </div>
             {#if isAdmin}
-              <Button variant="ghost" size="sm" onclick={() => deleteAnnouncement(ann.id)} title="Hapus">🗑️</Button>
+              <Button variant="ghost" size="sm" onclick={() => deleteConfirm.ask(ann.id)} title="Hapus">🗑️</Button>
             {/if}
           </div>
           <div class="ann-content">{ann.content}</div>
@@ -172,6 +178,8 @@
     {/if}
   </div>
 </div>
+
+<ConfirmDialog {...deleteConfirm.dialogProps} />
 
 <style>
   .announcements-page { max-width: 720px; margin: 0 auto; }

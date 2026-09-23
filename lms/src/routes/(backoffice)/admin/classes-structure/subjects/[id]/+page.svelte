@@ -2,7 +2,8 @@
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import { Badge, Button, Card, DataTable, Input, Select, Textarea } from '$lib/components/ui';
+	import { Badge, Button, Card, DataTable, Input, Select, Textarea, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 	import type { ColumnDef } from '@tanstack/svelte-table';
 
 	let mapel: any = $state(null);
@@ -22,9 +23,26 @@
 	let saving = $state(false);
 	let saveError = $state('');
 
+	const deleteKDConfirm = useConfirmDialog<string>({
+		title: 'Hapus Kompetensi Dasar?',
+		message: 'Yakin hapus KD ini? Tindakan tidak dapat dibatalkan.',
+		confirmText: '🗑️ Hapus KD',
+		variant: 'danger',
+		onConfirm: async (kdId) => {
+			const res = await fetch(`/api/admin/classes-structure/subjects/${mapelId}/kd/${kdId}`, { method: 'DELETE' });
+			const json = await res.json();
+			if (json.success) {
+				kdList = kdList.filter(k => k.id !== kdId);
+			} else {
+				throw new Error(json.error || 'Gagal menghapus KD');
+			}
+		},
+		successMessage: 'KD berhasil dihapus'
+	});
+
 	onMount(() => {
 		if (browser) {
-			(window as any).__deleteKD = deleteKD;
+			(window as any).__deleteKD = (kdId: string) => deleteKDConfirm.ask(kdId);
 			loadData();
 		}
 	});
@@ -75,15 +93,6 @@
 			} else saveError = json.error || 'Gagal menyimpan KD';
 		} catch { saveError = 'Terjadi kesalahan'; }
 		finally { saving = false; }
-	}
-
-	async function deleteKD(kdId: string) {
-		if (!confirm('Yakin hapus KD ini?')) return;
-		try {
-			const res = await fetch(`/api/admin/classes-structure/subjects/${mapelId}/kd/${kdId}`, { method: 'DELETE' });
-			const json = await res.json();
-			if (json.success) kdList = kdList.filter(k => k.id !== kdId);
-		} catch { /* ignore */ }
 	}
 
 	const typeLabels: Record<string, string> = {
@@ -253,6 +262,8 @@
 		</div>
 	</div>
 {/if}
+
+<ConfirmDialog {...deleteKDConfirm.dialogProps} />
 
 <style>
 	.page { max-width: 1000px; }

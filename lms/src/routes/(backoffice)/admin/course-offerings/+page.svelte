@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Button, Card, CardContent, DataTable, EmptyState, Skeleton, Select } from '$lib/components/ui';
+	import { Button, Card, CardContent, DataTable, EmptyState, Skeleton, Select, toast } from '$lib/components/ui';
 	import type { ColumnDef } from '@tanstack/svelte-table';
 
 	let offerings: any[] = $state([]);
@@ -48,10 +48,10 @@
 					o.id === offeringId ? { ...o, instructor_id: instructorId || null } : o
 				);
 			} else {
-				alert(json.error || 'Gagal menetapkan instruktur');
+				toast.error(json.error || 'Gagal menetapkan instruktur');
 			}
 		} catch {
-			alert('Gagal terhubung');
+			toast.error('Gagal terhubung');
 		} finally {
 			savingId = null;
 		}
