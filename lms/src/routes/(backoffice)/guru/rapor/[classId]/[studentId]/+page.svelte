@@ -2,7 +2,8 @@
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import { Skeleton, Badge, Button, DataTable, Textarea, Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '$lib/components/ui';
+	import { Skeleton, Badge, Button, DataTable, Textarea, Table, TableHeader, TableHead, TableBody, TableRow, TableCell, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 import type { ColumnDef } from '@tanstack/svelte-table';
 import { t } from '$lib/stores/i18n';
 
@@ -73,37 +74,68 @@ import { t } from '$lib/stores/i18n';
 				}),
 			});
 			const json = await res.json();
-			if (!json.success) alert(json.error || 'Gagal menyimpan catatan');
-		} catch { alert('Gagal menyimpan catatan'); }
+			if (!json.success) toast.error(json.error || 'Gagal menyimpan catatan');
+			else toast.success('Catatan berhasil disimpan');
+		} catch { toast.error('Gagal menyimpan catatan'); }
 		finally { savingNote = false; }
 	}
 
-	async function finalizeRapor() {
-		if (!confirm('Finalize rapor ini? Setelah difinalize, rapor tidak dapat diedit tanpa unlock.')) return;
-		try {
-			const res = await fetch('/api/guru/rapor/finalize', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ rapor_id: rapor.id }),
-			});
-			const json = await res.json();
-			if (json.success) loadRapor();
-			else alert(json.error || 'Gagal finalize');
-		} catch { alert('Gagal finalize rapor'); }
+	const finalizeConfirm = useConfirmDialog({
+		title: 'Finalize Rapor?',
+		message: 'Finalize rapor ini? Setelah difinalize, rapor tidak dapat diedit tanpa unlock.',
+		confirmText: 'Finalize',
+		variant: 'primary',
+		onConfirm: async () => {
+			try {
+				const res = await fetch('/api/guru/rapor/finalize', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ rapor_id: rapor.id }),
+				});
+				const json = await res.json();
+				if (json.success) {
+					toast.success('Rapor berhasil difinalize');
+					loadRapor();
+				} else {
+					toast.error(json.error || 'Gagal finalize');
+				}
+			} catch {
+				toast.error('Gagal finalize rapor');
+			}
+		}
+	});
+
+	function finalizeRapor() {
+		finalizeConfirm.ask(true);
 	}
 
-	async function unlockRapor() {
-		if (!confirm('Unlock rapor ini? Status akan kembali menjadi draft.')) return;
-		try {
-			const res = await fetch('/api/guru/rapor/unlock', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ rapor_id: rapor.id }),
-			});
-			const json = await res.json();
-			if (json.success) loadRapor();
-			else alert(json.error || 'Gagal unlock');
-		} catch { alert('Gagal unlock rapor'); }
+	const unlockConfirm = useConfirmDialog({
+		title: 'Unlock Rapor?',
+		message: 'Unlock rapor ini? Status akan kembali menjadi draft.',
+		confirmText: 'Unlock',
+		variant: 'secondary',
+		onConfirm: async () => {
+			try {
+				const res = await fetch('/api/guru/rapor/unlock', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ rapor_id: rapor.id }),
+				});
+				const json = await res.json();
+				if (json.success) {
+					toast.success('Rapor berhasil di-unlock');
+					loadRapor();
+				} else {
+					toast.error(json.error || 'Gagal unlock');
+				}
+			} catch {
+				toast.error('Gagal unlock rapor');
+			}
+		}
+	});
+
+	function unlockRapor() {
+		unlockConfirm.ask(true);
 	}
 
 	function handlePrint() {

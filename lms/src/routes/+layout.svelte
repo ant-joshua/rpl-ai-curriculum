@@ -67,7 +67,8 @@
 			{
 				name: 'belajar',
 				links: [
-					{ href: '/catalog', icon: 'compass', label: t('nav.catalog') },
+					{ href: '/explore', icon: 'compass', label: 'Explore & Feed' },
+					{ href: '/catalog', icon: 'book', label: t('nav.catalog') },
 					{ href: '/ai-course', icon: 'graduation-cap', label: 'AI Course' },
 					{ href: '/path', icon: 'map-pin', label: t('nav.paths') },
 					{ href: '/progress', icon: 'trending-up', label: t('nav.progress') },
@@ -76,11 +77,12 @@
 			{
 				name: 'tools',
 				links: [
+					{ href: '/projects', icon: 'rocket', label: 'NextWork Labs' },
+					{ href: '/create', icon: 'sparkles', label: 'AI Project Builder' },
 					{ href: '/tutor', icon: 'robot', label: t('nav.tutor') },
 					{ href: '/aiedu', icon: 'sparkles', label: 'AIEdu' },
 					{ href: '/flashcards', icon: 'layers', label: t('nav.flashcards') },
 					{ href: '/exercises', icon: 'dumbbell', label: t('nav.exercises') },
-					{ href: '/projects', icon: 'rocket', label: t('nav.projects') },
 					{ href: '/groups', icon: 'users', label: t('nav.groups') },
 				]
 			},

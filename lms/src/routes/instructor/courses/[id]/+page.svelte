@@ -2,7 +2,8 @@
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
-	import { Button, Card, CardContent, EmptyState, PageHeader, Spinner, Badge, Select, Textarea } from '$lib/components/ui';
+	import { Button, Card, CardContent, EmptyState, PageHeader, Spinner, Badge, Select, Textarea, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 
 	let { data }: { data: import('./$types').PageData } = $props();
 	let courseId = $derived($page.params.id);
@@ -190,20 +191,26 @@
 				showLessonForm = false;
 				load();
 			} else {
-				alert(json.error || 'Gagal menyimpan lesson');
+				toast.error(json.error || 'Gagal menyimpan lesson');
 			}
-		} catch { alert('Gagal menyimpan lesson'); } finally {
+		} catch { toast.error('Gagal menyimpan lesson'); } finally {
 			savingLesson = false;
 		}
 	}
 
-	async function deleteLesson(l: any) {
-		if (!confirm(`Hapus lesson "${l.title}"?`)) return;
-		try {
-			await fetch(`/api/instructor/courses/${courseId}/lessons/${l.id}`, { method: 'DELETE' });
+	const deleteLessonConfirm = useConfirmDialog<any>({
+		title: (l) => 'Hapus Lesson?',
+		message: (l) => `Hapus lesson "${l.title}"?`,
+		confirmText: '🗑️ Hapus Lesson',
+		variant: 'danger',
+		onConfirm: async (l) => {
+			const res = await fetch(`/api/instructor/courses/${courseId}/lessons/${l.id}`, { method: 'DELETE' });
+			const json = await res.json();
+			if (!json.success) throw new Error(json.error || 'Gagal menghapus');
 			load();
-		} catch { alert('Gagal menghapus'); }
-	}
+		},
+		successMessage: 'Lesson berhasil dihapus'
+	});
 
 	async function togglePublish() {
 		const next = courseStatus === 'active' ? 'draft' : 'active';
@@ -379,7 +386,7 @@
 							<Badge variant={(l.status === 'published' ? 'success' : 'secondary') as any}>{l.status}</Badge>
 							<div class="lesson-actions">
 								<Button size="sm" variant="secondary" onclick={() => openEditLesson(l)}>Edit</Button>
-								<Button size="sm" variant="danger" onclick={() => deleteLesson(l)}>Hapus</Button>
+								<Button size="sm" variant="danger" onclick={() => deleteLessonConfirm.ask(l)}>Hapus</Button>
 							</div>
 						</div>
 					{/each}
@@ -388,6 +395,8 @@
 		</div>
 	</div>
 {/if}
+
+<ConfirmDialog {...deleteLessonConfirm.dialogProps} />
 
 <style>
 	.center { display: flex; justify-content: center; padding: 40px; }

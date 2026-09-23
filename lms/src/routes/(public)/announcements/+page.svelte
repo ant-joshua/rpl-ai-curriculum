@@ -4,7 +4,8 @@
   import { browser } from '$app/environment';
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { Input, Textarea, Button } from '$lib/components/ui';
+  import { Input, Textarea, Button, ConfirmDialog, toast } from '$lib/components/ui';
+  import { useConfirmDialog } from '$lib/composables';
 
   let announcements = $state<any[]>([]);
   let loading = $state(true);

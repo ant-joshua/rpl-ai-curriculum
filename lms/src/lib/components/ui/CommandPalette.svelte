@@ -8,7 +8,7 @@
 		title: string;
 		description: string;
 		href: string;
-		category: 'Modules' | 'Exercises' | 'Quizzes' | 'Pages';
+		category: 'Modules' | 'Exercises' | 'Quizzes' | 'Pages' | 'Admin' | 'Instructor';
 		keywords: string;
 		icon: string;
 	}
@@ -50,7 +50,9 @@
 		{ id: 'exercises', title: 'Exercises', description: 'Latihan coding', href: '/exercises', category: 'Exercises', keywords: 'exercises latihan coding programming tugas', icon: '💻' },
 		{ id: 'challenges', title: 'Challenges', description: 'Tantangan coding', href: '/challenges', category: 'Exercises', keywords: 'challenges tantangan coding lomba', icon: '🏆' },
 		{ id: 'mini-projects', title: 'Mini Projects', description: 'Mini proyek praktik', href: '/mini-projects', category: 'Exercises', keywords: 'mini projects proyek kecil praktik', icon: '📦' },
-		{ id: 'projects', title: 'Projects', description: 'Proyek portofolio', href: '/projects', category: 'Exercises', keywords: 'projects proyek portofolio final', icon: '🚀' },
+		{ id: 'projects', title: 'Projects', description: 'Proyek portofolio', href: '/projects', category: 'Exercises', keywords: 'projects proyek portofolio final nextwork labs hands on', icon: '🚀' },
+		{ id: 'create-project', title: 'Create with AI', description: 'Rancang proyek kustom dengan AI', href: '/create', category: 'Exercises', keywords: 'create ai generator custom project nextwork buat proyek', icon: '✨' },
+		{ id: 'explore-feed', title: 'Explore & Feed', description: 'Jelajahi track & Proof of Work komunitas', href: '/explore', category: 'Pages', keywords: 'explore feed learnlists proof of work komunitas show', icon: '🌐' },
 		{ id: 'videos', title: 'Videos', description: 'Video pembelajaran', href: '/videos', category: 'Pages', keywords: 'videos video belajar multimedia', icon: '🎬' },
 		{ id: 'badges', title: 'Badges', description: 'Lencana prestasi', href: '/badges', category: 'Pages', keywords: 'badges lencana prestasi achievement medal', icon: '🏅' },
 		{ id: 'leaderboard', title: 'Leaderboard', description: 'Papan peringkat', href: '/leaderboard', category: 'Pages', keywords: 'leaderboard papan peringkat score ranking', icon: '🏆' },
@@ -65,9 +67,29 @@
 		{ id: 'practice', title: 'Practice', description: 'Latihan mandiri', href: '/my/practice', category: 'Exercises', keywords: 'practice latihan mandiri drill', icon: '✏️' },
 		{ id: 'my-progress', title: 'My Progress', description: 'Detail progress pribadi', href: '/my/progress', category: 'Pages', keywords: 'my progress detail pribadi', icon: '📉' },
 		{ id: 'my-dashboard', title: 'My Dashboard', description: 'Dashboard pribadi', href: '/my/dashboard', category: 'Pages', keywords: 'my dashboard pribadi custom', icon: '📊' },
+
+		// Admin Routes
+		{ id: 'admin-users', title: 'Admin: Users', description: 'Manajemen pengguna & role', href: '/admin/users', category: 'Admin', keywords: 'admin users pengguna akun roles superadmin', icon: '👥' },
+		{ id: 'admin-courses', title: 'Admin: Courses', description: 'Manajemen kurikulum & kursus', href: '/admin/courses', category: 'Admin', keywords: 'admin courses kursus materi kelas offerings', icon: '📚' },
+		{ id: 'admin-content', title: 'Admin: Content Blocks', description: 'Kelola content block materi', href: '/admin/content', category: 'Admin', keywords: 'admin content blocks materi lesson', icon: '🧱' },
+		{ id: 'admin-attendance', title: 'Admin: Attendance', description: 'Rekap & sesi presensi', href: '/admin/attendance', category: 'Admin', keywords: 'admin attendance absensi presensi kehadiran qr', icon: '⏱️' },
+		{ id: 'admin-exam', title: 'Admin: Exam Scheduler', description: 'Jadwal & ruangan ujian', href: '/admin/exam-scheduler', category: 'Admin', keywords: 'admin exam scheduler ujian jadwal ruangan', icon: '📝' },
+		{ id: 'admin-gamification', title: 'Admin: Gamification', description: 'Kelola badges, quest, XP boost', href: '/admin/gamification', category: 'Admin', keywords: 'admin gamification quest badge xp level leaderboard', icon: '🎮' },
+		{ id: 'admin-question-bank', title: 'Admin: Question Bank', description: 'Bank soal & generate quiz AI', href: '/admin/question-bank', category: 'Admin', keywords: 'admin questions bank soal quiz ujian evaluasi', icon: '❓' },
+		{ id: 'admin-media', title: 'Admin: Media Library', description: 'Upload & kelola file media R2', href: '/admin/media', category: 'Admin', keywords: 'admin media library storage r2 assets upload gambar video', icon: '🖼️' },
+		{ id: 'admin-aiedu', title: 'Admin: AI Education', description: 'Generator modul & bank prompt AI', href: '/admin/aiedu', category: 'Admin', keywords: 'admin aiedu rpp silabus soal prompt generator ai', icon: '🧠' },
+		{ id: 'admin-analytics', title: 'Admin: Analytics', description: 'Laporan analitik & performa LMS', href: '/admin/analytics', category: 'Admin', keywords: 'admin analytics statistik performa grafik laporan', icon: '📊' },
+		{ id: 'admin-coupons', title: 'Admin: Coupons', description: 'Kupon diskon & voucher', href: '/admin/coupons', category: 'Admin', keywords: 'admin coupons voucher promo diskon', icon: '🏷️' },
+		{ id: 'admin-bundles', title: 'Admin: Bundles', description: 'Paket bundling kursus', href: '/admin/bundles', category: 'Admin', keywords: 'admin bundles paket bundling hemat', icon: '🎁' },
+
+		// Instructor & Staff
+		{ id: 'instructor-courses', title: 'Guru: Kursus & Kelas', description: 'Manajemen kelas yang diajar', href: '/instructor/courses', category: 'Instructor', keywords: 'instructor guru dosen kelas kursus ajar', icon: '🧑‍🏫' },
+		{ id: 'guru-absensi', title: 'Guru: Rekap Presensi', description: 'Presensi harian siswa', href: '/guru/absensi', category: 'Instructor', keywords: 'guru absensi presensi kelas siswa kehadiran', icon: '📋' },
+		{ id: 'guru-rapor', title: 'Guru: Penilaian & Rapor', description: 'Input nilai & cetak rapor siswa', href: '/guru/rapor', category: 'Instructor', keywords: 'guru rapor nilai penilaian siswa kkm', icon: '📑' },
+		{ id: 'kaprodi-krs', title: 'Kaprodi: Persetujuan KRS', description: 'Validasi & approval KRS mahasiswa', href: '/kaprodi/krs', category: 'Instructor', keywords: 'kaprodi krs approval persetujuan mahasiswa rencana studi', icon: '✅' },
 	];
 
-	const categories = ['Modules', 'Exercises', 'Quizzes', 'Pages'] as const;
+	const categories = ['Admin', 'Instructor', 'Modules', 'Exercises', 'Quizzes', 'Pages'] as const;
 
 	function matches(item: PaletteItem, q: string): boolean {
 		if (!q.trim()) return true;

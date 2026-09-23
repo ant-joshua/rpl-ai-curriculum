@@ -1,0 +1,13 @@
+PRAGMA foreign_keys=OFF;
+INSERT OR REPLACE INTO learnlists (id, slug, title, description, category, icon, level, project_slugs, estimated_hours, is_featured)
+VALUES ('ll-cloud-architect', 'cloud-architect', 'Cloud Solutions & Edge Architecture', 'Master AWS serverless, CloudFront global CDN distribution, and Cloudflare sub-millisecond Edge Workers.', 'cloud', 'cloud', 'Intermediate', '["aws-s3-cloudfront-cdn", "cf-edge-worker-api", "docker-web-app"]', 12, 1);
+INSERT OR REPLACE INTO learnlists (id, slug, title, description, category, icon, level, project_slugs, estimated_hours, is_featured)
+VALUES ('ll-ai-engineer', 'ai-engineer', 'Production AI & Autonomous Agents Track', 'Build production-grade RAG systems, tool-calling multi-agent loops, and robust LLM guardrails.', 'ai', 'bot', 'Advanced', '["rag-vector-knowledge-base", "autonomous-research-agent", "mastra-ai-agent"]', 16, 1);
+INSERT OR REPLACE INTO learnlists (id, slug, title, description, category, icon, level, project_slugs, estimated_hours, is_featured)
+VALUES ('ll-cyber-defense', 'cyber-defense', 'Practical Web Threat Defense & SecOps', 'Protect real-world web apps against OWASP Top 10 vulnerabilities, BOLA/IDOR, and insecure auth flows.', 'cybersecurity', 'shield', 'Intermediate', '["owasp-threat-defense", "auth-system"]', 10, 1);
+INSERT OR REPLACE INTO learnlists (id, slug, title, description, category, icon, level, project_slugs, estimated_hours, is_featured)
+VALUES ('ll-devops-sre', 'devops-sre', 'DevOps, SRE & Platform Engineering', 'Design multi-stage container pipelines, automated CI/CD with GitHub Actions, and Prometheus SRE monitoring.', 'devops', 'terminal', 'Intermediate', '["docker-github-actions-cicd", "prometheus-sre-monitoring", "docker-web-app"]', 14, 1);
+INSERT OR REPLACE INTO learnlists (id, slug, title, description, category, icon, level, project_slugs, estimated_hours, is_featured)
+VALUES ('ll-fullstack-systems', 'fullstack-systems', 'Full-Stack Software & Architecture', 'Build end-to-end applications from component design systems to high-performance REST APIs and real-time state.', 'software', 'code', 'Beginner', '["portfolio-site", "interactive-quiz", "task-manager-api", "fullstack-blog"]', 20, 0);
+INSERT OR REPLACE INTO learnlists (id, slug, title, description, category, icon, level, project_slugs, estimated_hours, is_featured)
+VALUES ('ll-data-lakehouse', 'data-lakehouse', 'Data Engineering & Analytics Lakehouse', 'Process columnar Parquet datasets, build vectorized analytical pipelines with DuckDB, and publish live dashboards.', 'data', 'database', 'Intermediate', '["duckdb-event-lakehouse", "react-dashboard"]', 12, 0);

@@ -13,11 +13,12 @@ describe('UI Component Library System', () => {
 		expect(ui.DataTable).toBeDefined();
 	});
 
-	it('exports new standardized components (Tabs, Pagination, ConfirmDialog, FilterBar, Switch)', () => {
+	it('exports new standardized components (Tabs, Pagination, ConfirmDialog, FilterBar, Switch, ErrorBoundary)', () => {
 		expect(ui.Tabs).toBeDefined();
 		expect(ui.Pagination).toBeDefined();
 		expect(ui.ConfirmDialog).toBeDefined();
 		expect(ui.FilterBar).toBeDefined();
+		expect(ui.ErrorBoundary).toBeDefined();
 		expect(ui.Switch).toBeDefined();
 		expect(ui.Toggle).toBeDefined();
 		expect(ui.Switch).toBe(ui.Toggle);

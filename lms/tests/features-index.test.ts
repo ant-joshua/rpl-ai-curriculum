@@ -9,6 +9,7 @@ import * as authClient from '../src/lib/features/auth';
 import * as authServer from '../src/lib/features/auth/server';
 import * as notificationsClient from '../src/lib/features/notifications';
 import * as notificationsServer from '../src/lib/features/notifications/server';
+import * as features from '../src/lib/features';
 
 describe('Features Index Modules', () => {
 	it('courses server exports classes properly', () => {
@@ -28,5 +29,16 @@ describe('Features Index Modules', () => {
 		expect(notificationsClient.NotificationToast).toBeDefined();
 		expect(typeof notificationsClient.startPolling).toBe('function');
 		expect(notificationsServer.NotificationRepository).toBeDefined();
+	});
+
+	it('exports composables cleanly across all domain features', () => {
+		expect(typeof features.courses.useCourses).toBe('function');
+		expect(typeof features.courses.useCourseProgress).toBe('function');
+		expect(typeof features.gamification.useQuests).toBe('function');
+		expect(typeof features.gamification.useLeaderboard).toBe('function');
+		expect(typeof features.auth.useCurrentUser).toBe('function');
+		expect(typeof features.notifications.useNotifications).toBe('function');
+		expect(typeof features.attendance.useAttendanceCheckIn).toBe('function');
+		expect(typeof features.admin.useAdminUsers).toBe('function');
 	});
 });

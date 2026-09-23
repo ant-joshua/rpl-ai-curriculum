@@ -123,6 +123,9 @@ export function useConfirmDialog<T = any>(defaultOptions: UseConfirmOptions<T> =
 			get confirmVariant() {
 				return currentOptions.variant || 'danger';
 			},
+			get variant() {
+				return currentOptions.variant || 'danger';
+			},
 			get loading() {
 				return loading;
 			},

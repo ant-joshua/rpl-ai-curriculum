@@ -1,281 +1,810 @@
 <script lang="ts">
-	import { t } from '$lib/stores/i18n';
 	import { onMount } from 'svelte';
-	import { projectsStore, type Project } from '$lib/stores/projects.svelte';
 	import { browser } from '$app/environment';
 	import { fade } from 'svelte/transition';
-	import { Button, Card } from '$lib/components/ui';
+	import { Button, Card, Badge } from '$lib/components/ui';
 
-	let projects = $state<Project[]>([]);
-	let filterDifficulty = $state('all');
-	let completedProjects = $state<string[]>([]);
+	interface ProjectStep {
+		id: number | string;
+		title: string;
+		instruction: string;
+	}
+
+	interface UserProgress {
+		currentStep: number;
+		completedSteps: number[];
+		isCompleted: boolean;
+		progressPercent: number;
+		completedAt: string | null;
+		portfolioDocId: string | null;
+	}
+
+	interface ProjectItem {
+		slug: string;
+		title: string;
+		description: string;
+		category: string;
+		difficulty: 'beginner' | 'intermediate' | 'advanced';
+		timeEstimate: string;
+		techs: string[];
+		skills?: string[];
+		scenario?: string;
+		steps: ProjectStep[];
+		isGenerated?: boolean;
+		userProgress: UserProgress;
+	}
+
+	interface TrackItem {
+		id: string;
+		slug: string;
+		title: string;
+		description: string;
+		category: string;
+		icon: string;
+		level: string;
+		estimatedHours: number;
+		isFeatured: boolean;
+		totalProjects: number;
+		completedProjects: number;
+		progressPercent: number;
+		isCompleted: boolean;
+	}
+
+	let projects = $state<ProjectItem[]>([]);
+	let tracks = $state<TrackItem[]>([]);
 	let loading = $state(true);
+	let activeCategory = $state('all');
+	let activeDifficulty = $state('all');
+	let searchQuery = $state('');
+	let username = $state('builder');
 
-	const projectIcons: Record<string, string> = {
-		'portfolio-site': '🌐',
-		'interactive-quiz': '📝',
-		'task-manager-api': '📋',
-		'component-gallery': '🧩',
-		'fullstack-blog': '📝',
+	const categoryMap: Record<string, { label: string; icon: string }> = {
+		all: { label: 'Semua Bidang', icon: '🌐' },
+		cloud: { label: 'Cloud Architecture', icon: '☁️' },
+		cybersecurity: { label: 'Cybersecurity', icon: '🛡️' },
+		ai: { label: 'AI & Agents', icon: '🤖' },
+		devops: { label: 'DevOps & SRE', icon: '⚙️' },
+		software: { label: 'Software & Systems', icon: '💻' },
+		data: { label: 'Data Engineering', icon: '📊' },
 	};
 
 	onMount(async () => {
-		await projectsStore.loadProjects();
-		projects = projectsStore.projects;
-		await loadCompleted();
-		loading = false;
+		await loadData();
 	});
 
-	async function loadCompleted() {
+	async function loadData() {
 		if (!browser) return;
+		loading = true;
 		try {
 			const deviceId = localStorage.getItem('device_id') || 'anonymous';
-			const res = await fetch('/api/projects', { headers: { 'x-device-id': deviceId } });
+			const res = await fetch('/api/projects/universal', {
+				headers: { 'x-device-id': deviceId },
+			});
 			if (res.ok) {
 				const json = await res.json();
 				if (json.success && json.data) {
-					completedProjects = json.data
-						.filter((p: any) => p.completed_at)
-						.map((p: any) => p.project_slug);
+					projects = json.data.projects || [];
+					tracks = json.data.tracks || [];
+					if (json.data.user?.username) {
+						username = json.data.user.username;
+					}
 				}
 			}
-		} catch {}
+		} catch (e) {
+			console.error('Failed to load universal projects:', e);
+		} finally {
+			loading = false;
+		}
 	}
 
 	let filteredProjects = $derived(
-		filterDifficulty === 'all'
-			? projects
-			: projects.filter((p) => p.difficulty === filterDifficulty)
+		projects.filter((p) => {
+			const matchCategory = activeCategory === 'all' || p.category === activeCategory;
+			const matchDifficulty = activeDifficulty === 'all' || p.difficulty === activeDifficulty;
+			const matchSearch =
+				!searchQuery.trim() ||
+				p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+				p.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+				p.techs.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
+			return matchCategory && matchDifficulty && matchSearch;
+		})
 	);
-
-	function isCompleted(slug: string) {
-		return completedProjects.includes(slug);
-	}
 </script>
 
-<div class="projects-page">
-	<h1>{t('projects.title')}</h1>
-	<p class="subtitle">{t('projects.subtitle')}</p>
-
-	<div class="filter-bar">
-		<Button variant="ghost" size="sm" class={'filter-btn' + (filterDifficulty === 'all' ? ' active' : '')} onclick={() => (filterDifficulty = 'all')}>
-			{t('projects.filter_all')}
-		</Button>
-		<Button variant="ghost" size="sm" class={'filter-btn' + (filterDifficulty === 'beginner' ? ' active' : '')} onclick={() => (filterDifficulty = 'beginner')}>
-			{t('projects.filter_beginner')}
-		</Button>
-		<Button variant="ghost" size="sm" class={'filter-btn' + (filterDifficulty === 'intermediate' ? ' active' : '')} onclick={() => (filterDifficulty = 'intermediate')}>
-			{t('projects.filter_intermediate')}
-		</Button>
-		<Button variant="ghost" size="sm" class={'filter-btn' + (filterDifficulty === 'advanced' ? ' active' : '')} onclick={() => (filterDifficulty = 'advanced')}>
-			{t('projects.filter_advanced')}
-		</Button>
-	</div>
-
-	{#if loading}
-		<div class="project-grid">
-			{#each [1, 2, 3, 4] as _}
-				<div class="skeleton-card">
-					<div class="skeleton skeleton-icon"></div>
-					<div class="skeleton skeleton-title"></div>
-					<div class="skeleton skeleton-desc"></div>
-					<div class="skeleton skeleton-desc skeleton-desc--short"></div>
-					<div class="skeleton-card-footer">
-						<div class="skeleton skeleton-badge"></div>
-						<div class="skeleton skeleton-meta"></div>
-					</div>
-				</div>
-			{/each}
-		</div>
-	{:else if filteredProjects.length === 0}
-		<div class="empty-state">
-			<span class="empty-icon">📭</span>
-			<h2>{t('projects.empty_title')}</h2>
-			<p>
-				{#if filterDifficulty !== 'all'}
-					{t('projects.empty_desc_filtered', { level: filterDifficulty })}
-				{:else}
-					{t('projects.empty_desc_generic')}
-				{/if}
+<div class="nextwork-explorer">
+	<!-- Hero Section -->
+	<header class="explorer-hero">
+		<div class="hero-left">
+			<div class="hero-tag">⚡ NextWork Hands-on Platform</div>
+			<h1 class="hero-title">Learn Anything by Building</h1>
+			<p class="hero-desc">
+				Kuasai Cloud, AI Agents, Cybersecurity, DevOps, dan Software Engineering melalui proyek dunia nyata dengan verifikasi bukti karya (Proof of Work).
 			</p>
-			{#if filterDifficulty !== 'all'}
-				<Button variant="primary" class="empty-cta" onclick={() => (filterDifficulty = 'all')}>{t('projects.empty_cta')}</Button>
-			{/if}
 		</div>
-	{:else}
-		<div in:fade={{ duration: 200 }}>
-			<div class="project-grid">
-				{#each filteredProjects as project}
-					<Card class="project-card" hover>
-					<a href="/projects/{project.slug}" class="project-card-link">
-						<div class="card-header">
-							<span class="project-icon">{projectIcons[project.slug] || '📁'}</span>
-							{#if isCompleted(project.slug)}
-								<span class="completed-badge">✅</span>
-							{/if}
+		<div class="hero-actions">
+			<a href="/create" class="action-btn primary-btn">
+				<span class="btn-icon">✨</span>
+				<span>Build with AI</span>
+			</a>
+			<a href="/portfolio/{username}" class="action-btn secondary-btn">
+				<span class="btn-icon">📜</span>
+				<span>My Portfolio</span>
+			</a>
+		</div>
+	</header>
+
+	<!-- LearnLists / Tracks Shelf -->
+	{#if tracks.length > 0}
+		<section class="tracks-section">
+			<div class="section-header">
+				<div>
+					<h2 class="section-title">Role Tracks & LearnLists</h2>
+					<p class="section-subtitle">Jalur pembelajaran terstruktur dari nol hingga portfolio siap kerja</p>
+				</div>
+			</div>
+			<div class="tracks-grid">
+				{#each tracks as track}
+					<div class="track-card">
+						<div class="track-top">
+							<span class="track-badge">{track.category.toUpperCase()}</span>
+							<span class="track-level">{track.level}</span>
 						</div>
-						<h3>{project.title}</h3>
-						<p>{project.description}</p>
-						<div class="card-meta">
-							<div class="tech-badges">
-								{#each project.techs as tech}
-									<span class="tech-badge">{tech}</span>
-								{/each}
-							</div>
-							<div class="meta-row">
-								<span class="difficulty {project.difficulty}">{project.difficulty}</span>
-								<span class="time">⏱ {project.timeEstimate}</span>
-								<span class="steps-count">{t('projects.steps_count', { count: project.steps.length })}</span>
-							</div>
+						<h3 class="track-title">{track.title}</h3>
+						<p class="track-desc">{track.description}</p>
+						<div class="track-meta">
+							<span>⏱ {track.estimatedHours} Jam Belajar</span>
+							<span>📦 {track.completedProjects}/{track.totalProjects} Proyek</span>
 						</div>
-					</a>
-					</Card>
+						<div class="progress-container">
+							<div class="progress-bar" style="width: {track.progressPercent}%"></div>
+						</div>
+					</div>
 				{/each}
 			</div>
-		</div>
+		</section>
 	{/if}
+
+	<!-- Projects Section -->
+	<section class="projects-section">
+		<div class="section-header">
+			<div>
+				<h2 class="section-title">Explore Real-World Projects</h2>
+				<p class="section-subtitle">Pilih proyek hands-on dan hasilkan Proof of Work terverifikasi</p>
+			</div>
+			<div class="search-box">
+				<input
+					type="text"
+					placeholder="Cari proyek, teknologi (AWS, Docker, RAG)..."
+					bind:value={searchQuery}
+					class="search-input"
+				/>
+			</div>
+		</div>
+
+		<!-- Category Filter Pills -->
+		<div class="filter-pills">
+			{#each Object.entries(categoryMap) as [key, cat]}
+				<button
+					class="category-pill"
+					class:active={activeCategory === key}
+					onclick={() => (activeCategory = key)}
+				>
+					<span class="pill-icon">{cat.icon}</span>
+					<span class="pill-label">{cat.label}</span>
+				</button>
+			{/each}
+		</div>
+
+		<!-- Difficulty Filter -->
+		<div class="difficulty-bar">
+			<span class="difficulty-label">Tingkat Kesulitan:</span>
+			{#each ['all', 'beginner', 'intermediate', 'advanced'] as diff}
+				<button
+					class="diff-btn"
+					class:active={activeDifficulty === diff}
+					onclick={() => (activeDifficulty = diff)}
+				>
+					{diff === 'all' ? 'Semua' : diff.charAt(0).toUpperCase() + diff.slice(1)}
+				</button>
+			{/each}
+		</div>
+
+		<!-- Grid of Projects -->
+		{#if loading}
+			<div class="projects-grid">
+				{#each [1, 2, 3, 4, 5, 6] as _}
+					<div class="skeleton-card">
+						<div class="skeleton skeleton-tag"></div>
+						<div class="skeleton skeleton-title"></div>
+						<div class="skeleton skeleton-text"></div>
+						<div class="skeleton skeleton-text-short"></div>
+					</div>
+				{/each}
+			</div>
+		{:else if filteredProjects.length === 0}
+			<div class="empty-state">
+				<span class="empty-icon">🔍</span>
+				<h3>Tidak ada proyek yang sesuai</h3>
+				<p>Coba ganti filter kategori atau buat proyek khusus menggunakan AI Builder.</p>
+				<a href="/create" class="empty-action">Buat Proyek dengan AI Sekarang</a>
+			</div>
+		{:else}
+			<div class="projects-grid" in:fade={{ duration: 150 }}>
+				{#each filteredProjects as project}
+					<div class="project-item-card">
+						<div class="item-header">
+							<span class="project-category-tag">{project.category}</span>
+							<span class="diff-badge diff-{project.difficulty}">{project.difficulty}</span>
+						</div>
+
+						<h3 class="item-title">{project.title}</h3>
+
+						{#if project.scenario}
+							<div class="scenario-box">
+								<span class="scenario-label">Business Context:</span>
+								<p class="scenario-text">{project.scenario}</p>
+							</div>
+						{:else}
+							<p class="item-desc">{project.description}</p>
+						{/if}
+
+						<div class="tech-tag-row">
+							{#each project.techs.slice(0, 4) as tech}
+								<span class="tech-tag">{tech}</span>
+							{/each}
+						</div>
+
+						<div class="item-footer">
+							<div class="footer-meta">
+								<span>⏱ {project.timeEstimate}</span>
+								<span>🎯 {project.steps.length} Steps</span>
+							</div>
+
+							{#if project.userProgress?.isCompleted}
+								<div class="status-actions">
+									<a href="/projects/{project.slug}" class="btn-lab review">Lab Review</a>
+									<a href="/portfolio/{username}/docs/{project.slug}" class="btn-proof">View Proof</a>
+								</div>
+							{:else if (project.userProgress?.completedSteps?.length || 0) > 0}
+								<div class="status-actions">
+									<a href="/projects/{project.slug}" class="btn-lab continue">
+										Continue ({project.userProgress.progressPercent}%)
+									</a>
+								</div>
+							{:else}
+								<a href="/projects/{project.slug}" class="btn-lab start">Start Building →</a>
+							{/if}
+						</div>
+					</div>
+				{/each}
+			</div>
+		{/if}
+	</section>
 </div>
 
 <style>
-	.projects-page {
-		padding: 2rem;
+	.nextwork-explorer {
 		max-width: 1200px;
 		margin: 0 auto;
-		animation: fadeIn 0.4s ease both;
-	}
-	h1 {
-		font-size: 1.8rem;
-		font-weight: 700;
-		margin-bottom: 0.5rem;
-		background: var(--gradient-primary);
-		-webkit-background-clip: text;
-		-webkit-text-fill-color: transparent;
-		background-clip: text;
-	}
-	.subtitle {
-		color: var(--muted);
-		margin-bottom: 1.5rem;
-		font-size: 0.95rem;
-	}
-	.filter-bar {
-		display: flex;
-		gap: 0.5rem;
-		margin-bottom: 2rem;
-		flex-wrap: wrap;
-	}
-	.filter-btn {
-		background: var(--surface);
-		border: 1px solid var(--border);
-		color: var(--text-secondary);
-		padding: 0.5rem 1rem;
-		border-radius: 20px;
-		cursor: pointer;
-		font-size: 0.85rem;
-		transition: all 0.15s;
-	}
-	.filter-btn:hover {
-		border-color: var(--accent);
-		color: var(--text);
-	}
-	.filter-btn.active {
-		background: var(--accent);
-		color: white;
-		border-color: var(--accent);
-	}
-	.project-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-		gap: 1.5rem;
+		padding: 2rem 1.5rem 4rem;
+		font-family: 'Inter', system-ui, sans-serif;
+		color: #1a202c;
 	}
 
-	.project-card {
-		padding: 1.5rem;
-		gap: 0.75rem;
-		position: relative;
-		overflow: hidden;
-	}
-
-	.project-card-link {
-		text-decoration: none;
-		color: var(--text);
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-	}
-	.project-card-link::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		border-radius: inherit;
-		padding: 1px;
-		background: var(--gradient-primary);
-		-webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-		mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-		-webkit-mask-composite: xor;
-		mask-composite: exclude;
-		opacity: 0;
-		transition: opacity 0.25s ease;
-		pointer-events: none;
-	}
-	.project-card:hover::before { opacity: 1; }
-	.project-card:hover {
-		transform: translateY(-4px);
-		box-shadow: 0 12px 32px rgba(108, 92, 231, 0.12);
-	}
-	.card-header {
+	/* Hero */
+	.explorer-hero {
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		border-radius: 8px;
+		padding: 2.25rem 2rem;
+		margin-bottom: 2.5rem;
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-	}
-	.project-icon {
-		font-size: 2.5rem;
-	}
-	.completed-badge {
-		font-size: 1.2rem;
-	}
-	h3 {
-		font-size: 1.15rem;
-		font-weight: 600;
-	}
-	p {
-		color: var(--text-secondary);
-		font-size: 0.9rem;
-		line-height: 1.5;
-	}
-	.card-meta {
-		margin-top: auto;
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-	}
-	.tech-badges {
-		display: flex;
-		gap: 0.4rem;
+		gap: 2rem;
 		flex-wrap: wrap;
 	}
-	.tech-badge {
-		background: var(--accent-dim);
-		color: var(--accent);
-		padding: 0.15rem 0.5rem;
+
+	.hero-tag {
+		font-size: 0.8rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: #1e3a5f;
+		margin-bottom: 0.5rem;
+	}
+
+	.hero-title {
+		font-size: 2rem;
+		font-weight: 800;
+		color: #1e3a5f;
+		margin: 0 0 0.5rem;
+		line-height: 1.2;
+	}
+
+	.hero-desc {
+		font-size: 0.98rem;
+		color: #4a5568;
+		max-width: 620px;
+		line-height: 1.55;
+		margin: 0;
+	}
+
+	.hero-actions {
+		display: flex;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+	}
+
+	.action-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.7rem 1.2rem;
+		border-radius: 6px;
+		font-size: 0.9rem;
+		font-weight: 600;
+		text-decoration: none;
+		transition: all 0.15s ease;
+	}
+
+	.primary-btn {
+		background: #1e3a5f;
+		color: #ffffff;
+		border: 1px solid #1e3a5f;
+	}
+
+	.primary-btn:hover {
+		background: #152942;
+	}
+
+	.secondary-btn {
+		background: #ffffff;
+		color: #1e3a5f;
+		border: 1px solid #ded8cc;
+	}
+
+	.secondary-btn:hover {
+		background: #f0ece3;
+	}
+
+	/* Tracks Shelf */
+	.tracks-section {
+		margin-bottom: 3rem;
+	}
+
+	.section-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-end;
+		margin-bottom: 1.25rem;
+		gap: 1rem;
+		flex-wrap: wrap;
+	}
+
+	.section-title {
+		font-size: 1.35rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		margin: 0 0 0.25rem;
+	}
+
+	.section-subtitle {
+		font-size: 0.9rem;
+		color: #718096;
+		margin: 0;
+	}
+
+	.tracks-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+		gap: 1.25rem;
+	}
+
+	.track-card {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		border-radius: 8px;
+		padding: 1.25rem;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.track-top {
+		display: flex;
+		justify-content: space-between;
+		margin-bottom: 0.5rem;
+	}
+
+	.track-badge {
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		background: #e9f0f8;
+		padding: 0.2rem 0.5rem;
 		border-radius: 4px;
-		font-size: 0.78rem;
+	}
+
+	.track-level {
+		font-size: 0.75rem;
+		color: #718096;
 		font-weight: 500;
 	}
-	.meta-row {
-		display: flex;
-		gap: 1rem;
-		font-size: 0.82rem;
-		color: var(--muted);
-		align-items: center;
-	}
-	.difficulty.beginner { color: var(--success); }
-	.difficulty.intermediate { color: var(--warning); }
-	.difficulty.advanced { color: var(--danger); }
 
-	/* Mobile */
-	@media (max-width: 767px) {
-		.projects-page { padding: 1rem; }
-		h1 { font-size: 1.4rem; }
-		.project-grid { grid-template-columns: 1fr; gap: 1rem; }
+	.track-title {
+		font-size: 1.05rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		margin: 0 0 0.4rem;
+	}
+
+	.track-desc {
+		font-size: 0.85rem;
+		color: #4a5568;
+		line-height: 1.45;
+		margin: 0 0 1rem;
+		flex-grow: 1;
+	}
+
+	.track-meta {
+		display: flex;
+		justify-content: space-between;
+		font-size: 0.78rem;
+		color: #718096;
+		margin-bottom: 0.5rem;
+	}
+
+	.progress-container {
+		height: 6px;
+		background: #e2e8f0;
+		border-radius: 3px;
+		overflow: hidden;
+	}
+
+	.progress-bar {
+		height: 100%;
+		background: #2d7a4f;
+		border-radius: 3px;
+		transition: width 0.3s ease;
+	}
+
+	/* Filters */
+	.search-input {
+		padding: 0.6rem 1rem;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		font-size: 0.9rem;
+		width: 320px;
+		background: #ffffff;
+	}
+
+	.search-input:focus {
+		outline: none;
+		border-color: #1e3a5f;
+	}
+
+	.filter-pills {
+		display: flex;
+		gap: 0.5rem;
+		margin-bottom: 1rem;
+		flex-wrap: wrap;
+	}
+
+	.category-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.45rem 0.85rem;
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		border-radius: 20px;
+		font-size: 0.84rem;
+		font-weight: 500;
+		color: #4a5568;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+
+	.category-pill:hover {
+		border-color: #1e3a5f;
+		color: #1e3a5f;
+	}
+
+	.category-pill.active {
+		background: #1e3a5f;
+		color: #ffffff;
+		border-color: #1e3a5f;
+	}
+
+	.difficulty-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 1.5rem;
+		font-size: 0.85rem;
+	}
+
+	.difficulty-label {
+		color: #718096;
+		font-weight: 500;
+	}
+
+	.diff-btn {
+		background: transparent;
+		border: none;
+		color: #4a5568;
+		cursor: pointer;
+		padding: 0.2rem 0.5rem;
+		border-radius: 4px;
+		font-size: 0.82rem;
+		font-weight: 500;
+	}
+
+	.diff-btn:hover {
+		color: #1e3a5f;
+	}
+
+	.diff-btn.active {
+		background: #ded8cc;
+		color: #1e3a5f;
+		font-weight: 600;
+	}
+
+	/* Projects Grid */
+	.projects-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+		gap: 1.5rem;
+	}
+
+	.project-item-card {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		border-radius: 8px;
+		padding: 1.35rem;
+		display: flex;
+		flex-direction: column;
+		transition: transform 0.15s ease, border-color 0.15s ease;
+	}
+
+	.project-item-card:hover {
+		transform: translateY(-2px);
+		border-color: #1e3a5f;
+	}
+
+	.item-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		margin-bottom: 0.5rem;
+	}
+
+	.project-category-tag {
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+	}
+
+	.diff-badge {
+		font-size: 0.72rem;
+		padding: 0.15rem 0.45rem;
+		border-radius: 4px;
+		font-weight: 600;
+		text-transform: capitalize;
+	}
+
+	.diff-beginner {
+		background: #e6f4ea;
+		color: #2d7a4f;
+	}
+
+	.diff-intermediate {
+		background: #fef7e0;
+		color: #b8860b;
+	}
+
+	.diff-advanced {
+		background: #fce8e6;
+		color: #a63d40;
+	}
+
+	.item-title {
+		font-size: 1.15rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		margin: 0 0 0.5rem;
+		line-height: 1.35;
+	}
+
+	.scenario-box {
+		background: #f8f6f1;
+		border-left: 3px solid #1e3a5f;
+		padding: 0.6rem 0.75rem;
+		margin-bottom: 0.85rem;
+		border-radius: 0 4px 4px 0;
+	}
+
+	.scenario-label {
+		display: block;
+		font-size: 0.7rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		text-transform: uppercase;
+		margin-bottom: 0.2rem;
+	}
+
+	.scenario-text {
+		font-size: 0.82rem;
+		color: #4a5568;
+		margin: 0;
+		line-height: 1.4;
+	}
+
+	.item-desc {
+		font-size: 0.85rem;
+		color: #4a5568;
+		line-height: 1.45;
+		margin: 0 0 0.85rem;
+	}
+
+	.tech-tag-row {
+		display: flex;
+		gap: 0.35rem;
+		flex-wrap: wrap;
+		margin-bottom: 1.15rem;
+	}
+
+	.tech-tag {
+		background: #f0ece3;
+		color: #2d3748;
+		font-size: 0.74rem;
+		padding: 0.15rem 0.45rem;
+		border-radius: 4px;
+		font-weight: 500;
+	}
+
+	.item-footer {
+		margin-top: auto;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding-top: 0.75rem;
+		border-top: 1px solid #edf2f7;
+	}
+
+	.footer-meta {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.75rem;
+		color: #718096;
+	}
+
+	.status-actions {
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	.btn-lab {
+		font-size: 0.82rem;
+		font-weight: 600;
+		padding: 0.45rem 0.85rem;
+		border-radius: 5px;
+		text-decoration: none;
+		transition: background 0.15s ease;
+	}
+
+	.btn-lab.start {
+		background: #1e3a5f;
+		color: #ffffff;
+	}
+
+	.btn-lab.start:hover {
+		background: #152942;
+	}
+
+	.btn-lab.continue {
+		background: #b8860b;
+		color: #ffffff;
+	}
+
+	.btn-lab.review {
+		background: #edf2f7;
+		color: #2d3748;
+	}
+
+	.btn-proof {
+		font-size: 0.82rem;
+		font-weight: 600;
+		padding: 0.45rem 0.85rem;
+		border-radius: 5px;
+		text-decoration: none;
+		background: #2d7a4f;
+		color: #ffffff;
+	}
+
+	.empty-state {
+		text-align: center;
+		padding: 3rem 1rem;
+		background: #f8f6f1;
+		border: 1px dashed #ded8cc;
+		border-radius: 8px;
+	}
+
+	.empty-icon {
+		font-size: 2.5rem;
+		display: block;
+		margin-bottom: 0.5rem;
+	}
+
+	.empty-action {
+		display: inline-block;
+		margin-top: 1rem;
+		padding: 0.5rem 1rem;
+		background: #1e3a5f;
+		color: #ffffff;
+		border-radius: 6px;
+		font-weight: 600;
+		text-decoration: none;
+		font-size: 0.88rem;
+	}
+
+	/* Skeletons */
+	.skeleton-card {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		border-radius: 8px;
+		padding: 1.5rem;
+		height: 240px;
+	}
+
+	.skeleton {
+		background: #e2e8f0;
+		border-radius: 4px;
+		animation: pulse 1.5s infinite;
+	}
+
+	.skeleton-tag {
+		width: 80px;
+		height: 16px;
+		margin-bottom: 1rem;
+	}
+
+	.skeleton-title {
+		width: 70%;
+		height: 24px;
+		margin-bottom: 1rem;
+	}
+
+	.skeleton-text {
+		width: 100%;
+		height: 16px;
+		margin-bottom: 0.5rem;
+	}
+
+	.skeleton-text-short {
+		width: 60%;
+		height: 16px;
+	}
+
+	@keyframes pulse {
+		0%, 100% { opacity: 0.6; }
+		50% { opacity: 0.3; }
+	}
+
+	@media (max-width: 768px) {
+		.explorer-hero {
+			flex-direction: column;
+			align-items: flex-start;
+			padding: 1.5rem;
+		}
+		.search-input {
+			width: 100%;
+		}
+		.projects-grid {
+			grid-template-columns: 1fr;
+		}
 	}
 </style>

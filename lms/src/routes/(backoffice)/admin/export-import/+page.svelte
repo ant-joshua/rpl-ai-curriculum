@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
-	import { Alert, Button, Card, CardContent, Input } from '$lib/components/ui';
-
+	import { Alert, Button, Card, CardContent, ConfirmDialog, Input, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 	let loading = $state(true);
 	let error = $state('');
 
@@ -68,16 +68,34 @@
 		} catch { backupError = 'Gagal mendownload backup'; }
 	}
 
-	async function deleteBackup(key: string) {
-		if (!confirm(`Hapus backup ${key.split('/').pop()}?`)) return;
-		deleting = key;
-		try {
-			const res = await fetch(`/api/admin/export-import/${encodeURIComponent(key)}`, { method: 'DELETE' });
-			const json = await res.json();
-			if (json.success) await loadBackups();
-			else backupError = json.error || 'Gagal menghapus backup';
-		} catch { backupError = 'Gagal menghapus backup'; }
-		finally { deleting = null; }
+	const deleteConfirm = useConfirmDialog<string>({
+		title: (key) => 'Hapus Backup?',
+		message: (key) => `Hapus backup ${key.split('/').pop()}?`,
+		confirmText: '🗑 Hapus',
+		variant: 'danger',
+		onConfirm: async (key) => {
+			deleting = key;
+			try {
+				const res = await fetch(`/api/admin/export-import/${encodeURIComponent(key)}`, { method: 'DELETE' });
+				const json = await res.json();
+				if (json.success) {
+					await loadBackups();
+					toast.success('Backup berhasil dihapus');
+				} else {
+					backupError = json.error || 'Gagal menghapus backup';
+					toast.error(json.error || 'Gagal menghapus backup');
+				}
+			} catch {
+				backupError = 'Gagal menghapus backup';
+				toast.error('Gagal menghapus backup');
+			} finally {
+				deleting = null;
+			}
+		}
+	});
+
+	function deleteBackup(key: string) {
+		deleteConfirm.ask(key);
 	}
 
 	async function restoreBackup(e: Event) {
@@ -169,7 +187,7 @@
 		<CardContent>
 			<h2>{t('admin.restore_data')}</h2>
 			<p class="desc">Upload file backup JSON untuk mengembalikan data ke tenant saat ini. Data yang sudah ada akan dilewati (INSERT OR IGNORE).</p>
-<Input  />
+			<Input
 				type="file"
 				accept=".json,.json.gz"
 				onchange={restoreBackup}
@@ -205,6 +223,8 @@
 			{/if}
 		</CardContent>
 	</Card>
+
+	<ConfirmDialog {...deleteConfirm.dialogProps} />
 </div>
 
 <style>

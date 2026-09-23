@@ -39,6 +39,7 @@ export { default as Tabs } from './Tabs.svelte';
 export { default as Pagination } from './Pagination.svelte';
 export { default as ConfirmDialog } from './ConfirmDialog.svelte';
 export { default as FilterBar } from './FilterBar.svelte';
+export { default as ErrorBoundary } from './ErrorBoundary.svelte';
 import { addToast, dismissToast, getToasts } from '$lib/stores/toast.svelte';
 export { addToast, dismissToast, getToasts };
 export const toast = {

@@ -3,7 +3,8 @@
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
-	import { Badge, Button, DataTable, Input, Select, StatCard } from '$lib/components/ui';
+	import { Badge, Button, DataTable, Input, Select, StatCard, ConfirmDialog, toast } from '$lib/components/ui';
+	import { useConfirmDialog } from '$lib/composables';
 	import type { ColumnDef } from '@tanstack/svelte-table';
 
 	type SessionDetail = {
@@ -80,20 +81,34 @@
 		}
 	}
 
-	async function closeSession() {
-		if (!confirm('Tutup sesi ini? Siswa tidak akan bisa check-in lagi.')) return;
-		closing = true;
-		try {
-			const res = await fetch(`/api/admin/attendance/sessions/${sessionId}`, {
-				method: 'PUT'
-			});
-			const json = await res.json();
-			if (json.success) {
-				session = json.data;
+	const closeConfirm = useConfirmDialog({
+		title: 'Tutup Sesi Presensi?',
+		message: 'Tutup sesi ini? Siswa tidak akan bisa check-in lagi.',
+		confirmText: 'Tutup Sesi',
+		variant: 'danger',
+		onConfirm: async () => {
+			closing = true;
+			try {
+				const res = await fetch(`/api/admin/attendance/sessions/${sessionId}`, {
+					method: 'PUT'
+				});
+				const json = await res.json();
+				if (json.success) {
+					session = json.data;
+					toast.success('Sesi berhasil ditutup');
+				} else {
+					toast.error(json.error || 'Gagal menutup sesi');
+				}
+			} catch {
+				toast.error('Gagal terhubung ke server');
+			} finally {
+				closing = false;
 			}
-		} catch {} finally {
-			closing = false;
 		}
+	});
+
+	function closeSession() {
+		closeConfirm.ask(true);
 	}
 
 	async function manualCheckIn() {
@@ -336,6 +351,8 @@
 		</div>
 	{/if}
 </div>
+
+<ConfirmDialog {...closeConfirm.dialogProps} />
 
 <style>
 	.page { max-width: 1100px; }
