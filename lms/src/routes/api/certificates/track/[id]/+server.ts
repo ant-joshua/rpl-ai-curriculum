@@ -11,16 +11,36 @@ export async function GET({
 		const db = getDB(platform);
 		const certId = params.id;
 
-		const enroll = await db
-			.prepare('SELECT * FROM learnlist_enrollments WHERE certificate_id = ?')
-			.bind(certId)
+		let enroll = await db
+			.prepare('SELECT * FROM learnlist_enrollments WHERE certificate_id = ? OR id = ?')
+			.bind(certId, certId)
 			.first<any>();
 
+		let track: any = null;
+		let specCert: any = null;
+
 		if (!enroll) {
+			specCert = await db
+				.prepare('SELECT * FROM specialization_certificates WHERE id = ? OR certificate_number = ?')
+				.bind(certId, certId)
+				.first<any>();
+
+			if (specCert) {
+				enroll = {
+					certificate_id: specCert.certificate_number || specCert.id,
+					learnlist_id: specCert.learnlist_id,
+					user_id: specCert.user_id,
+					completed_at: specCert.issued_at,
+					completed_projects: '[]',
+				};
+			}
+		}
+
+		if (!enroll && !specCert) {
 			return jsonResponse({ success: false, error: 'Sertifikat spesialisasi tidak ditemukan.' }, 404);
 		}
 
-		const track = await db
+		track = await db
 			.prepare('SELECT * FROM learnlists WHERE id = ? OR slug = ?')
 			.bind(enroll.learnlist_id, enroll.learnlist_id)
 			.first<any>();

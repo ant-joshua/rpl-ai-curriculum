@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { toast } from '$lib/components/ui';
+	import { addToast } from '$lib/stores/toast.svelte';
+
+	const toast = {
+		success: (msg: string) => addToast(msg, 'success'),
+		error: (msg: string) => addToast(msg, 'error'),
+	};
 
 	interface Props {
 		projectSlug: string;

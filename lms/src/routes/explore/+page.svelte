@@ -2,6 +2,13 @@
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
 	import { fade } from 'svelte/transition';
+	import { addToast } from '$lib/stores/toast.svelte';
+	import { goto } from '$app/navigation';
+
+	const toast = {
+		success: (msg: string) => addToast(msg, 'success'),
+		error: (msg: string) => addToast(msg, 'error'),
+	};
 
 	interface FeedItem {
 		id: string;
@@ -21,6 +28,15 @@
 		docUrl: string;
 	}
 
+	interface TrackProject {
+		slug: string;
+		title: string;
+		difficulty: string;
+		timeEstimate: string;
+		category: string;
+		isCompleted: boolean;
+	}
+
 	interface TrackItem {
 		id: string;
 		slug: string;
@@ -33,11 +49,16 @@
 		totalProjects: number;
 		completedProjects: number;
 		progressPercent: number;
+		isCompleted?: boolean;
+		projects?: TrackProject[];
 	}
 
 	let feed = $state<FeedItem[]>([]);
 	let tracks = $state<TrackItem[]>([]);
 	let loading = $state(true);
+	let enrollingSlug = $state<string | null>(null);
+	let claimingSlug = $state<string | null>(null);
+	let expandedTrackId = $state<string | null>(null);
 
 	onMount(async () => {
 		if (!browser) return;
@@ -62,6 +83,43 @@
 			loading = false;
 		}
 	});
+
+	async function handleEnroll(slug: string) {
+		enrollingSlug = slug;
+		try {
+			const res = await fetch(`/api/explore/tracks/${slug}/enroll`, { method: 'POST' });
+			const json = await res.json();
+			if (json.success) {
+				toast.success(json.message || 'Berhasil mendaftar track!');
+			} else {
+				toast.error(json.error || 'Gagal mendaftar track.');
+			}
+		} catch (err: any) {
+			toast.error('Koneksi terputus saat mendaftar track.');
+		} finally {
+			enrollingSlug = null;
+		}
+	}
+
+	async function handleClaimCertificate(slug: string) {
+		claimingSlug = slug;
+		try {
+			const res = await fetch(`/api/explore/tracks/${slug}/claim-certificate`, { method: 'POST' });
+			const json = await res.json();
+			if (json.success && json.data) {
+				toast.success(`Selamat! Sertifikat ${json.data.title} berhasil diterbitkan (+500 XP)!`);
+				if (json.data.certificateId) {
+					goto(`/certificates/track/${json.data.certificateId}`);
+				}
+			} else {
+				toast.error(json.error || 'Gagal mengklaim sertifikat.');
+			}
+		} catch (err: any) {
+			toast.error('Gagal terhubung ke layanan sertifikat.');
+		} finally {
+			claimingSlug = null;
+		}
+	}
 
 	function formatDate(iso: string) {
 		try {
@@ -95,17 +153,85 @@
 			<div class="tracks-list">
 				{#each tracks as track}
 					<div class="track-row-card">
-						<div class="track-cat-pill">{track.category.toUpperCase()}</div>
-						<h3 class="track-name">{track.title}</h3>
-						<p class="track-summary">{track.description}</p>
-						<div class="track-stats">
-							<span>⏱ {track.estimatedHours}h est.</span>
-							<span>📦 {track.totalProjects} projects</span>
+						<div class="track-header-row">
+							<div class="track-cat-pill">{track.category.toUpperCase()}</div>
 							<span class="track-badge-level">{track.level}</span>
 						</div>
-						<a href="/projects?category={track.category}" class="track-explore-link">
-							Explore Track Projects →
-						</a>
+						<h3 class="track-name">{track.title}</h3>
+						<p class="track-summary">{track.description}</p>
+						
+						<!-- Progress Bar -->
+						<div class="track-progress-wrap">
+							<div class="track-progress-bar">
+								<div class="progress-fill" style="width: {track.progressPercent}%"></div>
+							</div>
+							<div class="progress-label-row">
+								<span>{track.completedProjects} dari {track.totalProjects} proyek selesai</span>
+								<span class="progress-pct">{track.progressPercent}%</span>
+							</div>
+						</div>
+
+						<div class="track-stats">
+							<span>⏱ {track.estimatedHours}h est.</span>
+							<span>📦 {track.totalProjects} hands-on projects</span>
+						</div>
+
+						<!-- Action Row -->
+						<div class="track-action-row">
+							{#if track.progressPercent === 100}
+								<button
+									type="button"
+									class="btn-claim-cert"
+									disabled={claimingSlug === track.slug}
+									onclick={() => handleClaimCertificate(track.slug)}
+								>
+									{claimingSlug === track.slug ? 'Menerbitkan...' : '🏆 Klaim Sertifikat (+500 XP)'}
+								</button>
+							{:else}
+								<button
+									type="button"
+									class="btn-enroll-track"
+									disabled={enrollingSlug === track.slug}
+									onclick={() => handleEnroll(track.slug)}
+								>
+									⚡ {enrollingSlug === track.slug ? 'Mendaftar...' : 'Enroll Track'}
+								</button>
+							{/if}
+
+							{#if track.projects && track.projects.length > 0}
+								<button
+									type="button"
+									class="btn-toggle-projects"
+									onclick={() => (expandedTrackId = expandedTrackId === track.id ? null : track.id)}
+								>
+									{expandedTrackId === track.id ? 'Tutup Proyek ▲' : 'Daftar Proyek ▼'}
+								</button>
+							{/if}
+
+							<a href="/projects?category={track.category}" class="track-explore-link">
+								Explore →
+							</a>
+						</div>
+
+						<!-- Projects Checklist Dropdown -->
+						{#if expandedTrackId === track.id && track.projects}
+							<div class="track-projects-dropdown" in:fade={{ duration: 120 }}>
+								<div class="dropdown-header">Proyek dalam Track ini:</div>
+								<div class="proj-checklist">
+									{#each track.projects as proj, pIdx}
+										<div class="proj-item-row" class:completed={proj.isCompleted}>
+											<span class="proj-status-icon">
+												{proj.isCompleted ? '✅' : '⚪'}
+											</span>
+											<a href="/projects/{proj.slug}" class="proj-title-link">
+												{pIdx + 1}. {proj.title}
+											</a>
+											<span class="proj-time-pill">{proj.timeEstimate}</span>
+										</div>
+									{/each}
+								</div>
+							</div>
+						{/if}
 					</div>
 				{/each}
 			</div>
@@ -272,8 +398,13 @@
 		gap: 0.5rem;
 	}
 
+	.track-header-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+
 	.track-cat-pill {
-		align-self: flex-start;
 		font-size: 0.7rem;
 		font-weight: 700;
 		color: #1e3a5f;
@@ -296,17 +427,107 @@
 		margin: 0;
 	}
 
+	/* Track Progress */
+	.track-progress-wrap {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		margin: 0.25rem 0;
+	}
+
+	.track-progress-bar {
+		width: 100%;
+		height: 6px;
+		background: #ece8df;
+		border-radius: 999px;
+		overflow: hidden;
+	}
+
+	.progress-fill {
+		height: 100%;
+		background: #2d7a4f;
+		transition: width 0.3s ease;
+	}
+
+	.progress-label-row {
+		display: flex;
+		justify-content: space-between;
+		font-size: 0.72rem;
+		color: #718096;
+	}
+
+	.progress-pct {
+		font-weight: 700;
+		color: #1e3a5f;
+	}
+
 	.track-stats {
 		display: flex;
 		gap: 0.85rem;
 		font-size: 0.78rem;
 		color: #718096;
-		margin-top: 0.25rem;
+		margin-top: 0.15rem;
 	}
 
 	.track-badge-level {
 		color: #2d7a4f;
 		font-weight: 600;
+		font-size: 0.75rem;
+	}
+
+	.track-action-row {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		margin-top: 0.6rem;
+		flex-wrap: wrap;
+	}
+
+	.btn-claim-cert {
+		background: #2d7a4f;
+		color: #ffffff;
+		border: 1px solid #1f5637;
+		border-radius: 6px;
+		padding: 0.45rem 0.85rem;
+		font-size: 0.78rem;
+		font-weight: 700;
+		cursor: pointer;
+		transition: background 0.15s;
+	}
+
+	.btn-claim-cert:hover:not(:disabled) {
+		background: #1f5637;
+	}
+
+	.btn-enroll-track {
+		background: #1e3a5f;
+		color: #ffffff;
+		border: 1px solid #142841;
+		border-radius: 6px;
+		padding: 0.4rem 0.8rem;
+		font-size: 0.78rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition: background 0.15s;
+	}
+
+	.btn-enroll-track:hover:not(:disabled) {
+		background: #142841;
+	}
+
+	.btn-toggle-projects {
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 0.4rem 0.75rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: #4a5568;
+		cursor: pointer;
+	}
+
+	.btn-toggle-projects:hover {
+		background: #ded8cc;
 	}
 
 	.track-explore-link {
@@ -314,7 +535,73 @@
 		font-weight: 600;
 		color: #1e3a5f;
 		text-decoration: none;
+		margin-left: auto;
+	}
+
+	.track-explore-link:hover {
+		text-decoration: underline;
+	}
+
+	/* Projects Dropdown */
+	.track-projects-dropdown {
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 0.75rem;
 		margin-top: 0.5rem;
+	}
+
+	.dropdown-header {
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: #718096;
+		text-transform: uppercase;
+		margin-bottom: 0.5rem;
+	}
+
+	.proj-checklist {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+
+	.proj-item-row {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.8rem;
+		padding: 0.25rem 0.4rem;
+		border-radius: 4px;
+		background: #ffffff;
+		border: 1px solid rgba(222, 216, 204, 0.6);
+	}
+
+	.proj-item-row.completed {
+		background: #f0fdf4;
+		border-color: #bbf7d0;
+	}
+
+	.proj-status-icon {
+		font-size: 0.85rem;
+	}
+
+	.proj-title-link {
+		flex: 1;
+		color: #1e3a5f;
+		text-decoration: none;
+		font-weight: 500;
+	}
+
+	.proj-title-link:hover {
+		text-decoration: underline;
+	}
+
+	.proj-time-pill {
+		font-size: 0.7rem;
+		color: #718096;
+		background: #ece8df;
+		padding: 0.1rem 0.4rem;
+		border-radius: 4px;
 	}
 
 	/* Feed Column */

@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { toast } from '$lib/components/ui';
+	import { addToast } from '$lib/stores/toast.svelte';
+
+	const toast = {
+		success: (msg: string) => addToast(msg, 'success'),
+		error: (msg: string) => addToast(msg, 'error'),
+	};
 	let { data } = $props();
 	let doc = $derived(data.document);
 	let project = $derived(data.project);
