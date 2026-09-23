@@ -4,6 +4,8 @@
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
 	import { toast } from '$lib/components/ui';
+	import ProjectCopilot from '$lib/components/ProjectCopilot.svelte';
+	import TerminalSimulator from '$lib/components/TerminalSimulator.svelte';
 
 	let { data } = $props();
 	let project = $derived(data.project);
@@ -13,6 +15,7 @@
 	let isCompleted = $state(false);
 	let username = $state('builder');
 	let isSubmitting = $state(false);
+	let showTerminal = $state(false);
 	let verificationStatus = $state<{ passed?: boolean; message?: string } | null>(null);
 
 	// Verification inputs
@@ -330,6 +333,14 @@
 						>
 							💻 Code Snippet
 						</button>
+						<button
+							type="button"
+							class="tab-btn term-toggle-tab"
+							class:active={showTerminal}
+							onclick={() => (showTerminal = !showTerminal)}
+						>
+							⚡ Terminal Sandbox
+						</button>
 					</div>
 
 					<!-- Form according to mode -->
@@ -402,6 +413,20 @@
 					</div>
 				</div>
 
+				{#if showTerminal}
+					<div class="terminal-wrapper" in:fade={{ duration: 150 }}>
+						<TerminalSimulator
+							projectSlug={project.slug}
+							projectTitle={project.title}
+							techs={project.techs}
+							onCopyOutput={(out) => {
+								proofText = (proofText ? proofText + '\n\n' : '') + '```bash\n' + out + '\n```';
+								verificationType = 'text';
+							}}
+						/>
+					</div>
+				{/if}
+
 				<!-- All Steps Finished: Generate Proof of Work -->
 				{#if completedSteps.length >= project.steps.length}
 					<div class="completion-box" in:fade={{ duration: 200 }}>
@@ -459,6 +484,14 @@
 		</main>
 	</div>
 </div>
+
+<ProjectCopilot
+	projectSlug={project.slug}
+	activeStepTitle={activeStep?.title}
+	activeStepInstruction={activeStep?.instruction}
+	activeStepId={activeStep?.id || (currentStepIdx + 1)}
+	scenario={project.scenario || project.description}
+/>
 
 <style>
 	.lab-runner-page {
@@ -906,6 +939,22 @@
 		background: #1e3a5f;
 		color: #ffffff;
 		border-color: #1e3a5f;
+	}
+
+	.tab-btn.term-toggle-tab {
+		border-color: #38bdf8;
+		color: #0369a1;
+		background: #f0f9ff;
+	}
+
+	.tab-btn.term-toggle-tab.active {
+		background: #0f172a;
+		color: #38bdf8;
+		border-color: #0f172a;
+	}
+
+	.terminal-wrapper {
+		margin: 1.5rem 0;
 	}
 
 	.form-label {

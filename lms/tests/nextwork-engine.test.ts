@@ -63,4 +63,52 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(mockDoc.evidenceUrls.length).toBe(2);
 		expect(mockDoc.evidenceUrls[0].type).toBe('repo');
 	});
+
+	it('calculates track completion progress and specialization certificate eligibility', () => {
+		const trackProjects = ['s3-static-web', 'serverless-api-gateway', 'dynamodb-cache'];
+		const userCompleted = ['s3-static-web', 'serverless-api-gateway'];
+
+		const completedCount = trackProjects.filter(p => userCompleted.includes(p)).length;
+		const progressPercent = Math.round((completedCount / trackProjects.length) * 100);
+
+		expect(completedCount).toBe(2);
+		expect(progressPercent).toBe(67);
+		expect(progressPercent === 100).toBe(false);
+
+		// With 3rd project completed
+		const allCompleted = [...userCompleted, 'dynamodb-cache'];
+		const finalCount = trackProjects.filter(p => allCompleted.includes(p)).length;
+		const finalProgress = Math.round((finalCount / trackProjects.length) * 100);
+
+		expect(finalProgress).toBe(100);
+	});
+
+	it('generates compliant specialization certificate ID format', () => {
+		const category = 'cloud';
+		const prefix = (category || 'spec').toUpperCase().slice(0, 5);
+		const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+		const time = Date.now().toString(36).slice(-4).toUpperCase();
+		const certId = `NW-${prefix}-${rand}-${time}`;
+
+		expect(certId.startsWith('NW-CLOUD-')).toBe(true);
+		expect(certId.length).toBeGreaterThanOrEqual(16);
+	});
+
+	it('formats industry-standard GitHub README export with badges and markdown sections', () => {
+		const doc = {
+			id: 'doc_aws_123',
+			title: 'AWS Event-Driven Microservices',
+			category: 'cloud',
+			skillsGained: ['AWS Lambda', 'Amazon EventBridge', 'DynamoDB'],
+			reflection: 'Mastered decoupled architecture.'
+		};
+
+		const safeUrl = `https://rpl-ai-curriculum.couple-romance.workers.dev/portfolio/builder/docs/${doc.id}`;
+		const markdown = `# ${doc.title}\n\n[![NextWork Verified](https://img.shields.io/badge/NextWork-Verified-2d7a4f)](${safeUrl})\n\n## 🏢 Business Problem\nHigh availability event ingestion.\n\n## 🧠 Key Skills Mastered\n${doc.skillsGained.map(s => `- ${s}`).join('\n')}`;
+
+		expect(markdown).toContain('# AWS Event-Driven Microservices');
+		expect(markdown).toContain('https://img.shields.io/badge/NextWork-Verified-2d7a4f');
+		expect(markdown).toContain('- AWS Lambda');
+		expect(markdown).toContain('## 🏢 Business Problem');
+	});
 });

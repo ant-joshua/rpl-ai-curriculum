@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
 	import { fade } from 'svelte/transition';
-	import { Button, Card, Badge } from '$lib/components/ui';
+	import { Button, Card, Badge, toast } from '$lib/components/ui';
 
 	interface ProjectStep {
 		id: number | string;
@@ -48,6 +48,8 @@
 		completedProjects: number;
 		progressPercent: number;
 		isCompleted: boolean;
+		isEnrolled?: boolean;
+		certificateId?: string | null;
 	}
 
 	let projects = $state<ProjectItem[]>([]);
@@ -57,6 +59,8 @@
 	let activeDifficulty = $state('all');
 	let searchQuery = $state('');
 	let username = $state('builder');
+	let claimingTrackSlug = $state<string | null>(null);
+	let enrollingTrackSlug = $state<string | null>(null);
 
 	const categoryMap: Record<string, { label: string; icon: string }> = {
 		all: { label: 'Semua Bidang', icon: '🌐' },
@@ -90,10 +94,61 @@
 					}
 				}
 			}
+
+			// Also enrich track enrollments
+			try {
+				const trackRes = await fetch('/api/tracks');
+				if (trackRes.ok) {
+					const tj = await trackRes.json();
+					if (tj.success && tj.data?.tracks) {
+						tracks = tj.data.tracks;
+					}
+				}
+			} catch (e) {
+				console.warn('Tracks endpoint query note:', e);
+			}
 		} catch (e) {
 			console.error('Failed to load universal projects:', e);
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function enrollTrack(track: TrackItem) {
+		enrollingTrackSlug = track.slug;
+		try {
+			const res = await fetch(`/api/tracks/${track.slug}/enroll`, { method: 'POST' });
+			const json = (await res.json()) as any;
+			if (json.success) {
+				toast.success(json.message || `Berhasil enroll ke track: ${track.title}`);
+				track.isEnrolled = true;
+			} else {
+				throw new Error(json.error || 'Gagal enroll ke track.');
+			}
+		} catch (err: any) {
+			toast.error(err.message || 'Gagal enroll');
+		} finally {
+			enrollingTrackSlug = null;
+		}
+	}
+
+	async function claimTrackCertificate(track: TrackItem) {
+		claimingTrackSlug = track.slug;
+		try {
+			const res = await fetch(`/api/tracks/${track.slug}/claim-certificate`, { method: 'POST' });
+			const json = (await res.json()) as any;
+			if (json.success && json.data?.certificateId) {
+				toast.success(json.message || 'Sertifikat spesialisasi berhasil diterbitkan!');
+				track.certificateId = json.data.certificateId;
+				track.isCompleted = true;
+				window.location.href = `/certificates/track/${json.data.certificateId}`;
+			} else {
+				throw new Error(json.error || 'Belum memenuhi syarat sertifikat.');
+			}
+		} catch (err: any) {
+			toast.error(err.message || 'Gagal klaim sertifikat');
+		} finally {
+			claimingTrackSlug = null;
 		}
 	}
 
@@ -157,6 +212,33 @@
 						</div>
 						<div class="progress-container">
 							<div class="progress-bar" style="width: {track.progressPercent}%"></div>
+						</div>
+						<div class="track-actions-row">
+							{#if track.certificateId}
+								<a href="/certificates/track/{track.certificateId}" class="btn-track-action btn-view-cert">
+									🏆 Lihat Sertifikat
+								</a>
+							{:else if track.progressPercent === 100}
+								<button
+									class="btn-track-action btn-claim-cert"
+									disabled={claimingTrackSlug === track.slug}
+									onclick={() => claimTrackCertificate(track)}
+								>
+									{claimingTrackSlug === track.slug ? 'Menerbitkan...' : '🎓 Klaim Sertifikat'}
+								</button>
+							{:else if track.isEnrolled}
+								<span class="enrolled-status-pill">
+									✓ Sedang Diikuti ({track.progressPercent}%)
+								</span>
+							{:else}
+								<button
+									class="btn-track-action btn-enroll-track"
+									disabled={enrollingTrackSlug === track.slug}
+									onclick={() => enrollTrack(track)}
+								>
+									{enrollingTrackSlug === track.slug ? 'Mendaftarkan...' : '⚡ Enroll Track'}
+								</button>
+							{/if}
 						</div>
 					</div>
 				{/each}
@@ -466,6 +548,70 @@
 		background: #2d7a4f;
 		border-radius: 3px;
 		transition: width 0.3s ease;
+	}
+
+	.track-actions-row {
+		margin-top: 0.85rem;
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	.btn-track-action {
+		font-size: 0.78rem;
+		font-weight: 600;
+		padding: 0.35rem 0.85rem;
+		border-radius: 5px;
+		cursor: pointer;
+		text-decoration: none;
+		border: 1px solid transparent;
+		transition: all 0.15s ease;
+	}
+
+	.btn-enroll-track {
+		background: #f8f6f1;
+		color: #1e3a5f;
+		border-color: #ded8cc;
+	}
+
+	.btn-enroll-track:hover:not(:disabled) {
+		background: #1e3a5f;
+		color: #ffffff;
+		border-color: #142841;
+	}
+
+	.btn-claim-cert {
+		background: #2d7a4f;
+		color: #ffffff;
+		border-color: #24633f;
+	}
+
+	.btn-claim-cert:hover:not(:disabled) {
+		background: #24633f;
+	}
+
+	.btn-view-cert {
+		background: #1e3a5f;
+		color: #ffffff;
+		border-color: #142841;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+
+	.btn-view-cert:hover {
+		background: #142841;
+	}
+
+	.enrolled-status-pill {
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: #2d7a4f;
+		background: #edf7f0;
+		border: 1px solid #b8e2c8;
+		padding: 0.25rem 0.6rem;
+		border-radius: 4px;
+		letter-spacing: 0.3px;
 	}
 
 	/* Filters */
