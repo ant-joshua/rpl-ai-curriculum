@@ -56,6 +56,24 @@ export async function GET({
 			.bind(user.id)
 			.first<any>();
 
+		// Fetch specialization certificates
+		const { results: certRows } = await db
+			.prepare('SELECT id, track_slug, track_title, certificate_id, issued_at FROM specialization_certificates WHERE user_id = ?')
+			.bind(user.id)
+			.all<any>();
+
+		// Fetch architecture defenses
+		const { results: defenseRows } = await db
+			.prepare('SELECT project_slug, score, badge, passed, created_at FROM project_architecture_defenses WHERE user_id = ? AND passed = 1')
+			.bind(user.id)
+			.all<any>();
+
+		// Fetch SRE drills
+		const { results: drillRows } = await db
+			.prepare('SELECT drill_slug, score, status, created_at FROM user_drill_attempts WHERE user_id = ? AND status = "resolved"')
+			.bind(user.id)
+			.all<any>();
+
 		// Aggregate unique skills gained across all projects
 		const skillsSet = new Set<string>();
 		const formattedDocs = (docs || []).map((d: any) => {
@@ -92,6 +110,9 @@ export async function GET({
 				},
 				skills: Array.from(skillsSet),
 				documents: formattedDocs,
+				certificates: certRows || [],
+				defenses: defenseRows || [],
+				drills: drillRows || [],
 				totalCompleted: formattedDocs.length,
 			},
 		});

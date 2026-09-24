@@ -55,6 +55,9 @@
 			<a href="/portfolio/{portfolio?.user?.username}/resume" class="btn-resume">
 				📄 Dev Resume
 			</a>
+			<a href="/portfolio/{portfolio?.user?.username}/dossier" class="btn-dossier">
+				🏛️ Recruiter Dossier
+			</a>
 		</div>
 	</header>
 
@@ -265,6 +268,24 @@
 		background: #1e3a5f;
 		color: #ffffff;
 		border-color: #152942;
+	}
+
+	.btn-dossier {
+		background: #1e3a5f;
+		color: #ffffff;
+		border: 1px solid #142841;
+		padding: 0.7rem 1.1rem;
+		border-radius: 6px;
+		font-size: 0.88rem;
+		font-weight: 700;
+		text-decoration: none;
+		display: inline-flex;
+		align-items: center;
+		transition: all 0.15s ease;
+	}
+
+	.btn-dossier:hover {
+		background: #142841;
 	}
 
 	/* Skills Section */

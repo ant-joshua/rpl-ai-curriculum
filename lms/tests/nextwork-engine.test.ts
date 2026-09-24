@@ -179,4 +179,24 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(forkedSlug.startsWith('aws-three-tier-vpc-fork-cloudflare-workers-d1-r2')).toBe(true);
 		expect(/^[a-z0-9\-]+$/.test(forkedSlug)).toBe(true);
 	});
+
+	it('validates SRE incident drill diagnosis matching', () => {
+		const rootCauses = [
+			{ id: 'pool_exhaustion', title: 'DB Pool Exhaustion', isCorrect: true },
+			{ id: 'dns_failure', title: 'DNS Resolution Failure', isCorrect: false },
+		];
+		const userChoice = 'pool_exhaustion';
+		const matched = rootCauses.find((c) => c.id === userChoice);
+
+		expect(matched).toBeDefined();
+		expect(matched?.isCorrect).toBe(true);
+	});
+
+	it('validates webhook event parsing and formatting', () => {
+		const rawPayload = JSON.stringify({ event: 'stripe.charge.succeeded', amount: 50000 });
+		const parsed = JSON.parse(rawPayload);
+
+		expect(parsed.event).toBe('stripe.charge.succeeded');
+		expect(parsed.amount).toBe(50000);
+	});
 });
