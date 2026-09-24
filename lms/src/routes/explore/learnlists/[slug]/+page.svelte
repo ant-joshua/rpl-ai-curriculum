@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
+	import { onMount } from 'svelte';
 	import { addToast } from '$lib/stores/toast.svelte';
 
 	let { data } = $props<{
@@ -15,8 +16,104 @@
 	let isForking = $state(false);
 	let copiedLink = $state(false);
 
-	// Tabs: 'roadmap' | 'submissions' | 'radar'
-	let activeTab = $state<'roadmap' | 'submissions' | 'radar'>('roadmap');
+	// Tabs: 'roadmap' | 'defense' | 'resume' | 'submissions' | 'radar'
+	let activeTab = $state<'roadmap' | 'defense' | 'resume' | 'submissions' | 'radar'>('roadmap');
+
+	// --- AI Architecture Defense State ---
+	let defenseLoading = $state(false);
+	let defenseSubmitting = $state(false);
+	let defenseQuestions = $state<any[]>([]);
+	let defenseAnswers = $state<string[]>(['', '', '']);
+	let defenseEvaluation = $state<any>(null);
+	let hasDefended = $state(false);
+
+	// --- ATS Resume Exporter State ---
+	let resumeFormat = $state<'plain' | 'markdown' | 'latex'>('plain');
+	let copiedResume = $state(false);
+
+	onMount(async () => {
+		if (learnlist?.slug) {
+			checkDefenseStatus();
+		}
+	});
+
+	async function checkDefenseStatus() {
+		try {
+			const res = await fetch(`/api/learnlists/${learnlist.slug}/defense`);
+			if (res.ok) {
+				const json = await res.json();
+				if (json.success && json.defense) {
+					hasDefended = Boolean(json.defense.passed);
+					defenseEvaluation = json.defense;
+				}
+			}
+		} catch {
+			// Non-blocking
+		}
+	}
+
+	async function loadDefenseQuestions() {
+		defenseLoading = true;
+		try {
+			const res = await fetch(`/api/learnlists/${learnlist.slug}/defense`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ action: 'generate' })
+			});
+			const json = await res.json();
+			if (json.success && Array.isArray(json.questions)) {
+				defenseQuestions = json.questions;
+				defenseAnswers = json.questions.map(() => '');
+			} else {
+				addToast(json.error || 'Gagal memuat pertanyaan defense.', 'error');
+			}
+		} catch {
+			addToast('Network error memuat defense.', 'error');
+		} finally {
+			defenseLoading = false;
+		}
+	}
+
+	async function submitDefenseAnswers() {
+		const unanswered = defenseAnswers.some((a) => !a.trim());
+		if (unanswered) {
+			addToast('Harap jawab ketiga pertanyaan arsitektur secara lengkap.', 'error');
+			return;
+		}
+
+		defenseSubmitting = true;
+		try {
+			const payload = defenseQuestions.map((q, idx) => ({
+				questionId: q.id,
+				category: q.category,
+				question: q.question,
+				answer: defenseAnswers[idx] || ''
+			}));
+
+			const res = await fetch(`/api/learnlists/${learnlist.slug}/defense`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ action: 'evaluate', answers: payload })
+			});
+			const json = await res.json();
+
+			if (json.success && json.evaluation) {
+				defenseEvaluation = json.evaluation;
+				hasDefended = Boolean(json.evaluation.passed);
+				if (hasDefended) {
+					addToast(`🎉 Selamat! Kamu lulus Architecture Defense (Skor: ${json.evaluation.score}/100, +${json.evaluation.awardedXp} XP)!`, 'success');
+				} else {
+					addToast(`⚠️ Skor Defense: ${json.evaluation.score}/100. Diperlukan revisi teknis untuk mencapai batas 75.`, 'warning');
+				}
+			} else {
+				addToast(json.error || 'Evaluasi defense gagal.', 'error');
+			}
+		} catch {
+			addToast('Network error saat evaluasi defense.', 'error');
+		} finally {
+			defenseSubmitting = false;
+		}
+	}
 
 	async function handleEnroll() {
 		if (!learnlist) return;
@@ -34,7 +131,7 @@
 			} else {
 				addToast(json.error || 'Failed to enroll.', 'error');
 			}
-		} catch (e) {
+		} catch {
 			addToast('Network error enrolling in track.', 'error');
 		} finally {
 			isEnrolling = false;
@@ -57,7 +154,7 @@
 			} else {
 				addToast(json.error || 'Failed to bookmark.', 'error');
 			}
-		} catch (e) {
+		} catch {
 			addToast('Network error.', 'error');
 		} finally {
 			isBookmarking = false;
@@ -80,7 +177,7 @@
 			} else {
 				addToast(json.error || 'Gagal melakukan fork track.', 'error');
 			}
-		} catch (e) {
+		} catch {
 			addToast('Network error saat forking track.', 'error');
 		} finally {
 			isForking = false;
@@ -96,13 +193,24 @@
 			setTimeout(() => {
 				copiedLink = false;
 			}, 2500);
-		} catch (e) {
+		} catch {
 			addToast('Failed to copy link.', 'error');
 		}
 	}
 
 	async function handleClaimCertificate() {
 		if (!learnlist) return;
+
+		// Check if defense passed
+		if (!hasDefended) {
+			addToast('Luluskan Oral Architecture Defense terlebih dahulu (skor >= 75) sebelum klaim sertifikat.', 'warning');
+			activeTab = 'defense';
+			if (defenseQuestions.length === 0) {
+				loadDefenseQuestions();
+			}
+			return;
+		}
+
 		isClaiming = true;
 		try {
 			const res = await fetch(`/api/learnlists/${learnlist.slug}`, {
@@ -118,7 +226,7 @@
 			} else {
 				addToast(json.error || 'Failed to claim certificate.', 'error');
 			}
-		} catch (e) {
+		} catch {
 			addToast('Network error claiming certificate.', 'error');
 		} finally {
 			isClaiming = false;
@@ -220,6 +328,70 @@
 
 		return points.join(' ');
 	});
+
+	// --- Google XYZ ATS Resume Bullets Generator ---
+	let resumeBullets = $derived.by(() => {
+		const projs = learnlist?.projects || [];
+		return projs.map((p: any) => {
+			const slug = p.slug || '';
+			let plain = '';
+			let latex = '';
+
+			if (slug === 'claude-mcp-knowledge-vault') {
+				plain = 'Architected a local Model Context Protocol (MCP) server in TypeScript, enabling LLM access to markdown vaults with sub-15ms latency while enforcing AST-based file isolation.';
+				latex = '\\resumeItem{Architected a local \\textbf{Model Context Protocol (MCP)} server in TypeScript, enabling LLM access to markdown vaults with \\textbf{sub-15ms latency} while enforcing \\textbf{AST-based file isolation}.}';
+			} else if (slug === 'obsidian-semantic-search') {
+				plain = 'Engineered an Obsidian semantic search engine utilizing 1536-dim vector embeddings and SQLite vector extension, accelerating cross-vault knowledge retrieval by 4.2x over regex grep.';
+				latex = '\\resumeItem{Engineered an Obsidian \\textbf{semantic search engine} utilizing 1536-dim vector embeddings and SQLite vector extension, accelerating cross-vault knowledge retrieval by \\textbf{4.2x over regex grep}.}';
+			} else if (slug === 'rag-vector-knowledge-base') {
+				plain = 'Implemented an enterprise hybrid RAG pipeline fusing BM25 lexical ranking and dense vector cosine similarity, boosting semantic recall to 94.6% across 5,000+ technical notes.';
+				latex = '\\resumeItem{Implemented an enterprise \\textbf{hybrid RAG pipeline} fusing BM25 lexical ranking and dense vector cosine similarity, boosting semantic recall to \\textbf{94.6\\%} across 5,000+ technical notes.}';
+			} else if (slug === 'claude-second-brain-daemon') {
+				plain = 'Deployed an autonomous background knowledge daemon with bi-directional wikilink graph resolution and auto-tagging, eliminating manual note categorization overhead by 100%.';
+				latex = '\\resumeItem{Deployed an autonomous background knowledge daemon with \\textbf{bi-directional wikilink graph resolution} and auto-tagging, eliminating manual note categorization overhead by \\textbf{100\\%}.}';
+			} else {
+				plain = `Architected and deployed ${p.title} adhering to distributed production standards, achieving 99.9% uptime by implementing resilient architecture patterns and automated test suites.`;
+				latex = `\\resumeItem{Architected and deployed \\textbf{${p.title}} adhering to distributed production standards, achieving \\textbf{99.9\\% uptime} by implementing resilient architecture patterns and automated test suites.}`;
+			}
+
+			return {
+				slug: p.slug,
+				title: p.title,
+				category: p.category,
+				techs: p.techs || [],
+				plain,
+				markdown: `- **${p.title}**: ${plain}`,
+				latex
+			};
+		});
+	});
+
+	let aggregatedResumeText = $derived.by(() => {
+		if (resumeFormat === 'plain') {
+			return resumeBullets.map((b: any) => `• ${b.plain}`).join('\n\n');
+		} else if (resumeFormat === 'markdown') {
+			return `### ${learnlist?.title || 'Specialization Track'} (NextWork Technical Authority)\n\n` +
+				resumeBullets.map((b: any) => b.markdown).join('\n');
+		} else {
+			return `\\resumeSubheading\n  {${learnlist?.title || 'Specialization Track'}}{NextWork Authority}\n  {Full-Stack & Cloud Architecture Project Portfolio}{Verified Credential}\n  \\resumeItemListStart\n` +
+				resumeBullets.map((b: any) => `    ${b.latex}`).join('\n') +
+				`\n  \\resumeItemListEnd`;
+		}
+	});
+
+	async function handleCopyResume() {
+		if (!browser) return;
+		try {
+			await navigator.clipboard.writeText(aggregatedResumeText);
+			copiedResume = true;
+			addToast(`Resume bullets (${resumeFormat.toUpperCase()}) berhasil disalin!`, 'success');
+			setTimeout(() => {
+				copiedResume = false;
+			}, 2500);
+		} catch {
+			addToast('Gagal menyalin teks resume.', 'error');
+		}
+	}
 </script>
 
 <svelte:head>
@@ -266,6 +438,9 @@
 					<span class="badge-level">{learnlist.level}</span>
 					<span class="badge-hours">⏱️ {learnlist.estimatedHours} Hours Total</span>
 					<span class="badge-projects">📦 {learnlist.totalProjects} Projects</span>
+					{#if hasDefended}
+						<span class="badge-defense-passed">DEFENSE PASSED ({defenseEvaluation?.score || 85}%)</span>
+					{/if}
 					{#if learnlist.userId}
 						<span class="badge-community">COMMUNITY CURATED</span>
 					{/if}
@@ -295,6 +470,14 @@
 						</div>
 					{/if}
 
+					<button class="btn-action-secondary" onclick={() => (activeTab = 'defense')}>
+						<span>{hasDefended ? '🛡️ Defense Passed' : '🛡️ Oral Defense'}</span>
+					</button>
+
+					<button class="btn-action-secondary" onclick={() => (activeTab = 'resume')}>
+						<span>📄 ATS Resume Bullets</span>
+					</button>
+
 					<button class="btn-action-secondary" onclick={handleForkTrack} disabled={isForking}>
 						<span>{isForking ? '🍴 Forking...' : '🍴 Fork Track'}</span>
 					</button>
@@ -318,6 +501,23 @@
 					onclick={() => (activeTab = 'roadmap')}
 				>
 					📋 Roadmap & Milestones ({learnlist.totalProjects})
+				</button>
+				<button
+					class="tab-btn {activeTab === 'defense' ? 'active' : ''}"
+					onclick={() => {
+						activeTab = 'defense';
+						if (defenseQuestions.length === 0 && !hasDefended) {
+							loadDefenseQuestions();
+						}
+					}}
+				>
+					🛡️ Architecture Defense {hasDefended ? '✓' : ''}
+				</button>
+				<button
+					class="tab-btn {activeTab === 'resume' ? 'active' : ''}"
+					onclick={() => (activeTab = 'resume')}
+				>
+					📄 ATS Resume Exporter (Google XYZ)
 				</button>
 				<button
 					class="tab-btn {activeTab === 'submissions' ? 'active' : ''}"
@@ -357,7 +557,7 @@
 
 					<!-- Parts List -->
 					<div class="parts-container">
-						{#each learnlist.parts as part, partIdx (part.partNumber)}
+						{#each learnlist.parts as part (part.partNumber)}
 							<section class="part-section">
 								<!-- Part Header -->
 								<div class="part-header">
@@ -372,7 +572,7 @@
 
 								<!-- Numbered Projects in this Part -->
 								<div class="projects-list">
-									{#each part.projects as proj, projIdx}
+									{#each part.projects as proj}
 										<div class="project-card {proj.isCompleted ? 'completed-card' : ''}">
 											<!-- Number / Checkmark Badge -->
 											<div class="project-order-col">
@@ -452,14 +652,39 @@
 							</div>
 						</div>
 						<div class="cert-requirement">
-							{#if learnlist.isFullyCompleted}
-								<p class="req-met">✓ All requirements met! Selesaikan klaim untuk menyematkan sertifikat ke resume ATS kamu.</p>
+							<!-- Gatekeeper Defense Status -->
+							<div class="defense-gate-status {hasDefended ? 'gate-passed' : 'gate-pending'}">
+								<span class="gate-icon">{hasDefended ? '✅' : '🛡️'}</span>
+								<div class="gate-info">
+									<strong class="gate-title">Architecture Defense Gate</strong>
+									<span class="gate-sub">
+										{hasDefended
+											? `Passed (Score: ${defenseEvaluation?.score || 85}/100)`
+											: 'Oral defense required before certificate claim.'}
+									</span>
+								</div>
+								{#if !hasDefended}
+									<button
+										type="button"
+										class="btn-gate-link"
+										onclick={() => {
+											activeTab = 'defense';
+											if (defenseQuestions.length === 0) loadDefenseQuestions();
+										}}
+									>
+										Defend ➔
+									</button>
+								{/if}
+							</div>
+
+							{#if learnlist.isFullyCompleted && hasDefended}
+								<p class="req-met">✓ All projects & oral defense cleared! Klaim sertifikat untuk resume ATS kamu.</p>
 								<button class="btn-claim-box" disabled={isClaiming} onclick={handleClaimCertificate}>
 									Claim Certificate (+250 XP)
 								</button>
 							{:else}
 								<p class="req-unmet">
-									Selesaikan seluruh {learnlist.totalProjects} proyek di atas untuk membuka sertifikat ini.
+									Selesaikan seluruh {learnlist.totalProjects} proyek dan luluskan Oral Architecture Defense untuk membuka sertifikat ini.
 								</p>
 								<div class="req-progress-label">
 									Progress: {learnlist.completedProjects}/{learnlist.totalProjects} ({learnlist.progressPercent}%)
@@ -484,7 +709,184 @@
 				</aside>
 			</div>
 
-		<!-- TAB 2: PROOF OF WORK SUBMISSIONS -->
+		<!-- TAB 2: AI ARCHITECTURE DEFENSE GATEKEEPER -->
+		{:else if activeTab === 'defense'}
+			<div class="defense-container">
+				<div class="defense-header">
+					<div class="dh-kicker">NEXTWORK TECHNICAL INTERVIEW & GATEKEEPER</div>
+					<h2 class="dh-title">Oral Architecture Defense</h2>
+					<p class="dh-desc">
+						Pertahankan keputusan desain sistem dan pertimbangan trade-off arsitektur kamu di hadapan AI Principal Architect (9router).
+						Lulusan dengan skor minimal <strong>75/100</strong> berhak mengklaim Specialization Credential.
+					</p>
+				</div>
+
+				{#if defenseLoading}
+					<div class="loading-box">
+						<span class="spinner-large"></span>
+						<p>AI Principal Architect sedang menganalisis arsitektur track dan menyusun pertanyaan oral defense...</p>
+					</div>
+				{:else if hasDefended && defenseEvaluation}
+					<!-- Completed / Defended View -->
+					<div class="defense-passed-card">
+						<div class="dpc-header">
+							<div class="dpc-score-ring">
+								<span class="ring-val">{defenseEvaluation.score}</span>
+								<span class="ring-den">/100</span>
+							</div>
+							<div class="dpc-summary">
+								<span class="dpc-badge">DEFENSE CERTIFIED</span>
+								<h3 class="dpc-title">Arsitektur Terverifikasi Siap Produksi</h3>
+								<p class="dpc-critique">{defenseEvaluation.feedback || defenseEvaluation.critique}</p>
+							</div>
+						</div>
+
+						{#if defenseEvaluation.strengths && defenseEvaluation.strengths.length > 0}
+							<div class="rubric-block">
+								<h4 class="rubric-heading">Point Kekuatan Arsitektur:</h4>
+								<ul class="rubric-list strengths">
+									{#each defenseEvaluation.strengths as st}
+										<li>✓ {st}</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+
+						<div class="dpc-actions">
+							<button class="btn-claim-cert" disabled={isClaiming} onclick={handleClaimCertificate}>
+								🎓 Lanjutkan Klaim Sertifikat Spesialisasi (+250 XP) ➔
+							</button>
+							<button class="btn-retake" onclick={loadDefenseQuestions}>
+								🔄 Ulangi Ujian Defense
+							</button>
+						</div>
+					</div>
+				{:else}
+					<!-- Defense Questions Form -->
+					{#if defenseQuestions.length === 0}
+						<div class="defense-intro-card">
+							<div class="di-icon">🏛️</div>
+							<h3 class="di-title">Siap Mempertahankan Keputusan Arsitekturmu?</h3>
+							<p class="di-desc">
+								Ujian ini terdiri dari 3 pertanyaan praktis seputar Protocol Isolation, Concurrency Bottleneck, dan High Availability / Failover.
+							</p>
+							<button class="btn-start-defense" onclick={loadDefenseQuestions}>
+								Mulai Oral Architecture Defense ➔
+							</button>
+						</div>
+					{:else}
+						<form class="defense-form" onsubmit={(e) => { e.preventDefault(); submitDefenseAnswers(); }}>
+							<div class="questions-stack">
+								{#each defenseQuestions as q, idx (q.id || idx)}
+									<div class="q-card">
+										<div class="q-header">
+											<span class="q-pill">PERTANYAAN {idx + 1}</span>
+											<span class="q-cat">{q.category}</span>
+										</div>
+										<p class="q-text">{q.question}</p>
+										{#if q.hint}
+											<div class="q-hint">
+												<span class="hint-label">💡 Petunjuk Arsitektur:</span> {q.hint}
+											</div>
+										{/if}
+										<textarea
+											bind:value={defenseAnswers[idx]}
+											placeholder="Tuliskan penjelasan teknis, protokol yang digunakan, serta analisis trade-off..."
+											rows="4"
+											class="q-textarea"
+										></textarea>
+									</div>
+								{/each}
+							</div>
+
+							<div class="form-submit-row">
+								<button type="submit" class="btn-submit-defense" disabled={defenseSubmitting}>
+									{#if defenseSubmitting}
+										<span class="spinner"></span> AI Principal Architect sedang mengevaluasi...
+									{:else}
+										Kirim Jawaban ke AI Principal Architect ➔
+									{/if}
+								</button>
+							</div>
+						</form>
+					{/if}
+				{/if}
+			</div>
+
+		<!-- TAB 3: ATS RESUME EXPORTER -->
+		{:else if activeTab === 'resume'}
+			<div class="resume-container">
+				<div class="resume-header">
+					<div class="rh-meta">
+						<span class="rh-pill">CAREER LAUNCHPAD</span>
+						<span class="rh-pill blue">GOOGLE XYZ FORMULA</span>
+					</div>
+					<h2 class="rh-title">ATS Resume Bullet Points Exporter</h2>
+					<p class="rh-desc">
+						Konversi hasil hands-on project di track ini menjadi format bullet point resume standar industri
+						("Accomplished [X] as measured by [Y] by doing [Z]"). Siap di-paste ke resume ATS, profil LinkedIn, atau CV LaTeX.
+					</p>
+
+					<!-- Format Switcher -->
+					<div class="format-switcher">
+						<button
+							type="button"
+							class="btn-format {resumeFormat === 'plain' ? 'active' : ''}"
+							onclick={() => (resumeFormat = 'plain')}
+						>
+							Standard Plain Text (ATS)
+						</button>
+						<button
+							type="button"
+							class="btn-format {resumeFormat === 'markdown' ? 'active' : ''}"
+							onclick={() => (resumeFormat = 'markdown')}
+						>
+							Markdown (GitHub / Notion)
+						</button>
+						<button
+							type="button"
+							class="btn-format {resumeFormat === 'latex' ? 'active' : ''}"
+							onclick={() => (resumeFormat = 'latex')}
+						>
+							LaTeX (\resumeItem)
+						</button>
+
+						<button type="button" class="btn-copy-all" onclick={handleCopyResume}>
+							<span>{copiedResume ? '✓ Copied to Clipboard!' : '📋 Copy All Bullets'}</span>
+						</button>
+					</div>
+				</div>
+
+				<!-- Preview Box -->
+				<div class="resume-preview-box">
+					<pre class="code-preview"><code>{aggregatedResumeText}</code></pre>
+				</div>
+
+				<!-- Individual Bullets Breakdown -->
+				<div class="bullets-breakdown-card">
+					<h3 class="bb-title">Milestone Breakdown ({resumeBullets.length} Proyek)</h3>
+					<div class="bullets-list">
+						{#each resumeBullets as b, bIdx}
+							<div class="bullet-card">
+								<div class="bc-top">
+									<span class="bc-num">{bIdx + 1}.</span>
+									<span class="bc-proj">{b.title}</span>
+									<div class="bc-techs">
+										{#each b.techs.slice(0, 3) as t}
+											<span class="bc-tag">{t}</span>
+										{/each}
+									</div>
+								</div>
+								<p class="bc-text">
+									{resumeFormat === 'latex' ? b.latex : b.plain}
+								</p>
+							</div>
+						{/each}
+					</div>
+				</div>
+			</div>
+
+		<!-- TAB 4: PROOF OF WORK SUBMISSIONS -->
 		{:else if activeTab === 'submissions'}
 			<div class="pow-container">
 				<div class="pow-header">
@@ -557,8 +959,8 @@
 											{/if}
 										</a>
 									{/each}
-									<a href={`/portfolio/${sub.author.username}`} class="btn-ev-view">
-										Profil Builder ➔
+									<a href={`/verify/pow/${sub.id}`} class="btn-ev-inspect">
+										🔍 Recruiter Dossier ➔
 									</a>
 								</div>
 							</div>
@@ -567,7 +969,7 @@
 				{/if}
 			</div>
 
-		<!-- TAB 3: SKILL RADAR & COMPETENCY MATRIX -->
+		<!-- TAB 5: SKILL RADAR & COMPETENCY MATRIX -->
 		{:else if activeTab === 'radar'}
 			<div class="radar-container">
 				<div class="radar-intro">
@@ -808,6 +1210,15 @@
 		color: #334155;
 		padding: 0.2rem 0.55rem;
 		border: 1px solid #ded8cc;
+	}
+
+	.badge-defense-passed {
+		font-size: 0.6875rem;
+		font-weight: 700;
+		background: #eef7ee;
+		color: #2d7a4f;
+		padding: 0.2rem 0.55rem;
+		border: 1px solid #2d7a4f;
 	}
 
 	.badge-community {
@@ -1276,6 +1687,56 @@
 		font-weight: 700;
 	}
 
+	.defense-gate-status {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem 0.75rem;
+		margin-bottom: 1rem;
+		border: 1px solid #ded8cc;
+		background: #fbfbf9;
+	}
+
+	.defense-gate-status.gate-passed {
+		border-color: #2d7a4f;
+		background: #f0fdf4;
+	}
+
+	.defense-gate-status.gate-pending {
+		border-color: #d97706;
+		background: #fffbeb;
+	}
+
+	.gate-icon {
+		font-size: 1.25rem;
+	}
+
+	.gate-info {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.gate-title {
+		font-size: 0.75rem;
+		color: #0f172a;
+	}
+
+	.gate-sub {
+		font-size: 0.6875rem;
+		color: #64748b;
+	}
+
+	.btn-gate-link {
+		background: #1e3a5f;
+		color: #ffffff;
+		border: none;
+		font-size: 0.6875rem;
+		font-weight: 700;
+		padding: 0.25rem 0.5rem;
+		cursor: pointer;
+	}
+
 	.req-met {
 		font-size: 0.75rem;
 		color: #2d7a4f;
@@ -1351,7 +1812,421 @@
 		color: #64748b;
 	}
 
-	/* TAB 2: PROOF OF WORK */
+	/* TAB 2: DEFENSE GATEKEEPER */
+	.defense-container {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		padding: 2rem;
+	}
+
+	.defense-header {
+		margin-bottom: 2rem;
+		border-bottom: 1px solid #ded8cc;
+		padding-bottom: 1rem;
+	}
+
+	.dh-kicker {
+		font-size: 0.6875rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		color: #1e3a5f;
+	}
+
+	.dh-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.75rem;
+		color: #0f172a;
+		margin: 0.25rem 0 0.5rem 0;
+	}
+
+	.dh-desc {
+		font-size: 0.9375rem;
+		color: #475569;
+		margin: 0;
+		max-width: 800px;
+	}
+
+	.defense-passed-card {
+		background: #fbfbf9;
+		border: 2px solid #2d7a4f;
+		padding: 2rem;
+	}
+
+	.dpc-header {
+		display: flex;
+		gap: 1.5rem;
+		align-items: center;
+		margin-bottom: 1.5rem;
+	}
+
+	.dpc-score-ring {
+		width: 88px;
+		height: 88px;
+		border: 3px solid #2d7a4f;
+		border-radius: 50%;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		background: #ffffff;
+	}
+
+	.ring-val {
+		font-size: 1.75rem;
+		font-weight: 800;
+		color: #2d7a4f;
+		line-height: 1;
+	}
+
+	.ring-den {
+		font-size: 0.6875rem;
+		font-weight: 700;
+		color: #64748b;
+	}
+
+	.dpc-badge {
+		font-size: 0.6875rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		background: #2d7a4f;
+		color: #ffffff;
+		padding: 0.15rem 0.5rem;
+	}
+
+	.dpc-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.25rem;
+		color: #0f172a;
+		margin: 0.35rem 0;
+	}
+
+	.dpc-critique {
+		font-size: 0.875rem;
+		line-height: 1.5;
+		color: #334155;
+		margin: 0;
+	}
+
+	.rubric-block {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		padding: 1rem;
+		margin-bottom: 1.5rem;
+	}
+
+	.rubric-heading {
+		font-size: 0.8125rem;
+		font-weight: 700;
+		margin: 0 0 0.5rem 0;
+	}
+
+	.rubric-list {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		font-size: 0.8125rem;
+	}
+
+	.rubric-list.strengths {
+		color: #2d7a4f;
+	}
+
+	.dpc-actions {
+		display: flex;
+		gap: 1rem;
+	}
+
+	.btn-retake {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		padding: 0.625rem 1rem;
+		font-size: 0.875rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.defense-intro-card {
+		text-align: center;
+		padding: 3rem 1rem;
+		background: #fbfbf9;
+		border: 1px dashed #cbd5e1;
+	}
+
+	.di-icon {
+		font-size: 3rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.di-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.5rem;
+		margin: 0 0 0.5rem 0;
+	}
+
+	.di-desc {
+		font-size: 0.9375rem;
+		color: #64748b;
+		max-width: 560px;
+		margin: 0 auto 1.5rem;
+	}
+
+	.btn-start-defense {
+		background: #1e3a5f;
+		color: #ffffff;
+		border: 1px solid #0f172a;
+		padding: 0.75rem 1.5rem;
+		font-size: 0.9375rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.questions-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+		margin-bottom: 2rem;
+	}
+
+	.q-card {
+		background: #fbfbf9;
+		border: 1px solid #ded8cc;
+		padding: 1.25rem;
+	}
+
+	.q-header {
+		display: flex;
+		gap: 0.5rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.q-pill {
+		font-size: 0.6875rem;
+		font-weight: 700;
+		background: #0f172a;
+		color: #ffffff;
+		padding: 0.15rem 0.4rem;
+	}
+
+	.q-cat {
+		font-size: 0.6875rem;
+		font-weight: 700;
+		background: #eef4f9;
+		color: #1e3a5f;
+		padding: 0.15rem 0.4rem;
+	}
+
+	.q-text {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		color: #0f172a;
+		line-height: 1.5;
+		margin: 0 0 0.5rem 0;
+	}
+
+	.q-hint {
+		background: #fffbeb;
+		border-left: 2px solid #d97706;
+		padding: 0.4rem 0.625rem;
+		font-size: 0.75rem;
+		color: #78350f;
+		margin-bottom: 0.75rem;
+	}
+
+	.hint-label {
+		font-weight: 700;
+	}
+
+	.q-textarea {
+		width: 100%;
+		box-sizing: border-box;
+		border: 1px solid #cbd5e1;
+		padding: 0.625rem;
+		font-size: 0.875rem;
+		font-family: inherit;
+		resize: vertical;
+	}
+
+	.form-submit-row {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.btn-submit-defense {
+		background: #1e3a5f;
+		color: #ffffff;
+		border: 2px solid #0f172a;
+		font-size: 0.9375rem;
+		font-weight: 700;
+		padding: 0.75rem 1.5rem;
+		cursor: pointer;
+	}
+	.btn-submit-defense:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	/* TAB 3: RESUME EXPORTER */
+	.resume-container {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		padding: 2rem;
+	}
+
+	.resume-header {
+		margin-bottom: 1.5rem;
+	}
+
+	.rh-meta {
+		display: flex;
+		gap: 0.5rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.rh-pill {
+		font-size: 0.6875rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		background: #0f172a;
+		color: #ffffff;
+		padding: 0.15rem 0.5rem;
+	}
+
+	.rh-pill.blue {
+		background: #eef4f9;
+		color: #1e3a5f;
+		border: 1px solid #cbd5e1;
+	}
+
+	.rh-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.75rem;
+		margin: 0 0 0.5rem 0;
+	}
+
+	.rh-desc {
+		font-size: 0.9375rem;
+		color: #475569;
+		line-height: 1.5;
+		margin: 0 0 1.25rem 0;
+		max-width: 820px;
+	}
+
+	.format-switcher {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		border-top: 1px solid #ded8cc;
+		padding-top: 1rem;
+	}
+
+	.btn-format {
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		padding: 0.4rem 0.85rem;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		color: #475569;
+		cursor: pointer;
+	}
+
+	.btn-format.active {
+		background: #1e3a5f;
+		color: #ffffff;
+		border-color: #0f172a;
+	}
+
+	.btn-copy-all {
+		margin-left: auto;
+		background: #2d7a4f;
+		color: #ffffff;
+		border: 1px solid #1f5636;
+		padding: 0.4rem 1rem;
+		font-size: 0.8125rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.resume-preview-box {
+		background: #f8fafc;
+		border: 1px solid #cbd5e1;
+		padding: 1.25rem;
+		margin-bottom: 2rem;
+		overflow-x: auto;
+	}
+
+	.code-preview {
+		margin: 0;
+		font-family: 'SFMono-Regular', Consolas, Monaco, monospace;
+		font-size: 0.8125rem;
+		line-height: 1.6;
+		color: #0f172a;
+		white-space: pre-wrap;
+	}
+
+	.bullets-breakdown-card {
+		border-top: 1px solid #ded8cc;
+		padding-top: 1.5rem;
+	}
+
+	.bb-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.125rem;
+		margin: 0 0 1rem 0;
+	}
+
+	.bullets-list {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.bullet-card {
+		background: #fbfbf9;
+		border: 1px solid #ded8cc;
+		padding: 1rem;
+	}
+
+	.bc-top {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.4rem;
+	}
+
+	.bc-num {
+		font-weight: 700;
+		color: #1e3a5f;
+	}
+
+	.bc-proj {
+		font-weight: 700;
+		font-size: 0.875rem;
+	}
+
+	.bc-techs {
+		display: flex;
+		gap: 0.25rem;
+		margin-left: auto;
+	}
+
+	.bc-tag {
+		font-size: 0.625rem;
+		background: #ffffff;
+		border: 1px solid #cbd5e1;
+		padding: 0.05rem 0.35rem;
+	}
+
+	.bc-text {
+		font-size: 0.8125rem;
+		line-height: 1.5;
+		color: #334155;
+		margin: 0;
+	}
+
+	/* TAB 4: PROOF OF WORK */
 	.pow-container {
 		background: #ffffff;
 		border: 1px solid #ded8cc;
@@ -1516,6 +2391,7 @@
 
 	.sub-evidence-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		padding-top: 0.75rem;
 		border-top: 1px solid #ded8cc;
@@ -1524,28 +2400,31 @@
 	.btn-ev-link {
 		font-size: 0.6875rem;
 		font-weight: 700;
+		background: #f8f6f1;
+		color: #1e3a5f;
+		padding: 0.3rem 0.5rem;
+		border: 1px solid #ded8cc;
+		text-decoration: none;
+	}
+	.btn-ev-link:hover {
+		background: #1e3a5f;
+		color: #ffffff;
+	}
+
+	.btn-ev-inspect {
+		font-size: 0.6875rem;
+		font-weight: 700;
 		background: #1e3a5f;
 		color: #ffffff;
 		padding: 0.3rem 0.625rem;
 		text-decoration: none;
+		margin-left: auto;
 	}
-	.btn-ev-link:hover {
+	.btn-ev-inspect:hover {
 		background: #152943;
 	}
 
-	.btn-ev-view {
-		font-size: 0.6875rem;
-		font-weight: 600;
-		color: #1e3a5f;
-		padding: 0.3rem 0.5rem;
-		text-decoration: none;
-		margin-left: auto;
-	}
-	.btn-ev-view:hover {
-		text-decoration: underline;
-	}
-
-	/* TAB 3: RADAR */
+	/* TAB 5: RADAR */
 	.radar-container {
 		background: #ffffff;
 		border: 1px solid #ded8cc;
@@ -1757,5 +2636,41 @@
 		text-decoration: none;
 		font-weight: 600;
 		font-size: 0.875rem;
+	}
+
+	.spinner {
+		display: inline-block;
+		width: 12px;
+		height: 12px;
+		border: 2px solid rgba(255, 255, 255, 0.4);
+		border-top-color: #ffffff;
+		border-radius: 50%;
+		animation: spin 0.6s linear infinite;
+		vertical-align: middle;
+		margin-right: 0.35rem;
+	}
+
+	.loading-box {
+		text-align: center;
+		padding: 3rem 1rem;
+		color: #64748b;
+		font-size: 0.875rem;
+	}
+
+	.spinner-large {
+		display: inline-block;
+		width: 32px;
+		height: 32px;
+		border: 3px solid #cbd5e1;
+		border-top-color: #1e3a5f;
+		border-radius: 50%;
+		animation: spin 0.7s linear infinite;
+		margin-bottom: 1rem;
+	}
+
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 </style>

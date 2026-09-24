@@ -291,6 +291,26 @@ export async function POST({
 				);
 			}
 
+			// Architecture Defense Gatekeeper Check:
+			const defenseRow = await db
+				.prepare(
+					`SELECT passed, score FROM project_architecture_defenses 
+					 WHERE user_id = ? AND (project_slug = ? OR project_slug = ?) AND passed = 1
+					 LIMIT 1`
+				)
+				.bind(user.userId, track.slug, `track:${track.slug}`)
+				.first<any>();
+
+			if (!defenseRow) {
+				return jsonResponse(
+					{
+						success: false,
+						error: 'Luluskan Oral Architecture Defense terlebih dahulu (skor >= 75) sebelum sertifikat dapat diterbitkan.'
+					},
+					400
+				);
+			}
+
 			// Existing cert?
 			const existing = await db
 				.prepare('SELECT * FROM learnlist_enrollments WHERE user_id = ? AND learnlist_id = ?')

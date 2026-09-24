@@ -29,6 +29,7 @@ const PUBLIC_PATHS = new Set([
 const PUBLIC_PREFIXES = [
 	'/certificate/',
 	'/certificates/',
+	'/verify/',
 	'/announcements',
 	'/ai-course',
 	'/slides',

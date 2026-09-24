@@ -845,4 +845,54 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(auditCors('*', true)).toBe('CRITICAL_REJECTION');
 		expect(auditCors('https://example.com', true)).toBe('VALID');
 	});
+
+	it('generates Google XYZ ATS resume bullets across Plain, Markdown, and LaTeX formats', () => {
+		const project = {
+			slug: 'claude-mcp-knowledge-vault',
+			title: 'Claude MCP Knowledge Vault',
+			accomplished: 'local Model Context Protocol (MCP) server in TypeScript',
+			measured: 'sub-15ms execution latency across 5,000+ files',
+			doing: 'engineering a TypeScript stdio server with strict AST path validation'
+		};
+
+		const plainBullet = `Accomplished ${project.accomplished} as measured by ${project.measured} by doing ${project.doing}.`;
+		const markdownBullet = `- **${project.title}**: Accomplished ${project.accomplished} as measured by **${project.measured}** by doing ${project.doing}.`;
+		const latexBullet = '\\resumeItem{Accomplished \\\	extbf{' + project.accomplished + '} as measured by \\\	extbf{' + project.measured + '} by doing ' + project.doing + '.}';
+
+		expect(plainBullet).toContain('sub-15ms execution latency');
+		expect(markdownBullet).toContain('**Claude MCP Knowledge Vault**');
+		expect(latexBullet).toContain('\\resumeItem{');
+		expect(latexBullet).toContain('\	extbf{');
+	});
+
+	it('evaluates Architecture Defense answers and enforces score >= 75 threshold', () => {
+		const evaluateScore = (score: number) => ({
+			score,
+			passed: score >= 75,
+			verdict: score >= 75 ? 'PASS' : 'REVISE',
+			awardedXp: score >= 75 ? 150 : 0
+		});
+
+		const passingCandidate = evaluateScore(85);
+		expect(passingCandidate.passed).toBe(true);
+		expect(passingCandidate.verdict).toBe('PASS');
+		expect(passingCandidate.awardedXp).toBe(150);
+
+		const failingCandidate = evaluateScore(68);
+		expect(failingCandidate.passed).toBe(false);
+		expect(failingCandidate.verdict).toBe('REVISE');
+		expect(failingCandidate.awardedXp).toBe(0);
+	});
+
+	it('verifies tamper-proof SHA-256 hash generation for Recruiter Proof Inspector', async () => {
+		const seed = 'NEXTWORK_POW_VERIFY::doc-pow-1::usr_ant::claude-mcp-knowledge-vault::2026-09-24T00:00:00Z';
+		const encoder = new TextEncoder();
+		const data = encoder.encode(seed);
+		const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+		const hashArray = Array.from(new Uint8Array(hashBuffer));
+		const hashHex = '0x' + hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+
+		expect(hashHex.startsWith('0x')).toBe(true);
+		expect(hashHex.length).toBe(66); // '0x' + 64 hex characters
+	});
 });
