@@ -63,8 +63,13 @@ export async function GET({
 		let allProjects: any[] = [];
 		try {
 			const baseUrl = url.origin;
-			const pRes = await fetch(`${baseUrl}/content/projects.json`);
-			if (pRes.ok) {
+			let pRes: Response;
+			if ((platform as any)?.env?.ASSETS) {
+				pRes = await (platform as any).env.ASSETS.fetch(new Request(`${baseUrl}/content/projects.json`));
+			} else {
+				pRes = await fetch(`${baseUrl}/content/projects.json`);
+			}
+			if (pRes && pRes.ok) {
 				allProjects = await pRes.json();
 			}
 		} catch (e) {
