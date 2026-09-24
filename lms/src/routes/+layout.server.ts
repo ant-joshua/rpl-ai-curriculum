@@ -41,6 +41,7 @@ const PUBLIC_PREFIXES = [
 	'/portfolio',
 	'/create',
 	'/whiteboard',
+	'/playground',
 	'/t/'
 ];
 
