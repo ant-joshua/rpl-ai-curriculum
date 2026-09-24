@@ -25,7 +25,7 @@ export async function GET({ params, platform }: { params: { docId: string }; pla
 
 		// Fetch author info
 		const userRow = await db
-			.prepare('SELECT id, username, display_name, avatar FROM users WHERE id = ? LIMIT 1')
+			.prepare('SELECT id, username, display_name, avatar_url FROM users WHERE id = ? LIMIT 1')
 			.bind(doc.user_id)
 			.first<any>();
 
@@ -76,7 +76,7 @@ export async function GET({ params, platform }: { params: { docId: string }; pla
 					id: userRow?.id || doc.user_id,
 					name: userRow?.display_name || userRow?.username || 'Verified Student',
 					username: userRow?.username || 'builder',
-					avatar: userRow?.avatar || null
+					avatar: userRow?.avatar_url || null
 				},
 				project: {
 					slug: doc.project_slug,
