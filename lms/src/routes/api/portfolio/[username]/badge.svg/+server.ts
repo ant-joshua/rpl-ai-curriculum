@@ -36,8 +36,16 @@ export async function GET({
 			}
 		}
 
-		const displayName = user?.display_name || user?.username || target;
-		const userId = user?.id || target;
+		if (!user) {
+			user = {
+				id: target,
+				username: target,
+				display_name: target,
+			};
+		}
+
+		const displayName = user.display_name || user.username || target;
+		const userId = user.id || target;
 
 		// Fetch documents count
 		const docCount = (await db
@@ -47,12 +55,12 @@ export async function GET({
 
 		// Fetch XP & Level
 		const xpRow = await db
-			.prepare('SELECT xp, level FROM user_xp WHERE user_id = ?')
+			.prepare('SELECT total_xp, level FROM user_xp WHERE user_id = ?')
 			.bind(userId)
 			.first<any>();
 
 		const level = xpRow?.level || 1;
-		const xp = xpRow?.xp || 0;
+		const xp = xpRow?.total_xp || 0;
 
 		// Fetch certificates count
 		const certCount = (await db
@@ -127,13 +135,13 @@ export async function GET({
 		});
 	} catch (err: any) {
 		console.error('Badge SVG generation error:', err);
-		const errorSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40" viewBox="0 0 200 40">
-			<rect width="200" height="40" rx="4" fill="#fee2e2" stroke="#fca5a5"/>
-			<text x="100" y="24" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#991b1b">Builder Not Found</text>
+		const errorSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="40" viewBox="0 0 360 40">
+			<rect width="360" height="40" rx="4" fill="#fee2e2" stroke="#fca5a5"/>
+			<text x="180" y="24" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#991b1b">Error: ${escapeXml(err?.message || 'Unknown')}</text>
 		</svg>`;
 		return new Response(errorSvg, {
 			headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' },
-			status: 404,
+			status: 200,
 		});
 	}
 }
