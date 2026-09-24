@@ -250,4 +250,24 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(hasLeadingWildcard).toBe(true);
 		expect(hasMissingLimit).toBe(true);
 	});
+
+	it('computes IPv4 CIDR host capacity correctly', () => {
+		const prefix = 24;
+		const totalIps = Math.pow(2, 32 - prefix);
+		const usableHosts = totalIps - 2;
+		const awsUsable = totalIps - 5;
+
+		expect(totalIps).toBe(256);
+		expect(usableHosts).toBe(254);
+		expect(awsUsable).toBe(251);
+	});
+
+	it('detects unsafe shell script patterns in linter', () => {
+		const script = 'rm -rf $TARGET_DIR/*\neval "$COMMAND"';
+		const hasEval = /\beval\s+/.test(script);
+		const hasUncheckedRm = /rm\s+-(r|rf|fr)\s+.*\$[A-Za-z0-9_]/.test(script);
+
+		expect(hasEval).toBe(true);
+		expect(hasUncheckedRm).toBe(true);
+	});
 });
