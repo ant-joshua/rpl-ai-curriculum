@@ -9,12 +9,14 @@
 	import { addToast } from '$lib/stores/toast.svelte';
 	import { Button, ConfirmDialog } from '$lib/components/ui';
 	import { useConfirmDialog } from '$lib/composables';
+	import SolutionDiffInspector from '$lib/components/SolutionDiffInspector.svelte';
 
 	let { data } = $props();
 	let project = $state<Project>(data.project);
 	let currentStepIdx = $state(0);
 	let code = $state('');
 	let showHint = $state(false);
+	let showDiff = $state(false);
 	let verifyResult = $state<{passed: boolean; checks: any[]; message: string} | null>(null);
 	let activeTab = $state<'code' | 'preview'>('code');
 	let mobileTab = $state<'instructions' | 'code' | 'preview'>('instructions');
@@ -87,6 +89,7 @@
 		code = savedCode || step.starterCode || '';
 		verifyResult = null;
 		showHint = false;
+		showDiff = false;
 		activeTab = 'code';
 	}
 
@@ -295,9 +298,29 @@
 						<p>{currentStep.hint}</p>
 					</div>
 				{/if}
-				<Button variant="outline" size="sm" class="hint-btn" onclick={() => (showHint = !showHint)}>
-					{showHint ? '🙈 Sembunyikan' : '💡 Petunjuk'}
-				</Button>
+				<div class="hints-actions-row">
+					<Button variant="outline" size="sm" class="hint-btn" onclick={() => (showHint = !showHint)}>
+						{showHint ? '🙈 Sembunyikan' : '💡 Petunjuk'}
+					</Button>
+					<Button variant="outline" size="sm" class="diff-btn" onclick={() => (showDiff = !showDiff)}>
+						{showDiff ? '✕ Tutup Diff' : '🔍 Pattern Diff'}
+					</Button>
+				</div>
+
+				{#if showDiff}
+					<SolutionDiffInspector
+						stepTitle={currentStep.title}
+						instruction={currentStep.instruction}
+						userCode={code}
+						expectedElements={currentStep.expectedElements || []}
+						hint={currentStep.hint}
+						starterCode={currentStep.starterCode}
+						onApplySnippet={(snippet) => {
+							code = (code ? code + '\n' : '') + snippet;
+						}}
+					/>
+				{/if}
+
 				<div class="mobile-verify-row">
 					<Button variant="outline" size="sm" class="verify-btn" onclick={verifyStep} disabled={verifying || !code.trim()} loading={verifying}>
 						{verifying ? 'Mengecek...' : '✅ Verifikasi'}
@@ -488,11 +511,18 @@
 		background: var(--success); border: 1px solid var(--success); border-radius: 8px;
 		padding: 1rem; margin: 1rem 0; font-size: 0.9rem;
 	}
-	.hint-btn {
+	.hints-actions-row {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0.75rem 0;
+	}
+
+	.hint-btn, .diff-btn {
 		background: none; border: 1px solid var(--border); color: var(--text-secondary);
 		padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem;
 	}
-	.hint-btn:hover { border-color: var(--accent); }
+	.hint-btn:hover, .diff-btn:hover { border-color: var(--accent); }
 
 	.code-panel { flex: 1; display: flex; flex-direction: column; }
 	.panel-tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--surface); }

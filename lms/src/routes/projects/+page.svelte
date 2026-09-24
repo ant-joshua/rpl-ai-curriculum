@@ -61,6 +61,28 @@
 	let username = $state('builder');
 	let claimingTrackSlug = $state<string | null>(null);
 	let enrollingTrackSlug = $state<string | null>(null);
+	let activeMainTab = $state<'projects' | 'leaderboard'>('projects');
+	let leaderboardBuilders = $state<any[]>([]);
+	let recentActivityFeed = $state<any[]>([]);
+	let loadingLeaderboard = $state(false);
+
+	async function loadLeaderboard() {
+		loadingLeaderboard = true;
+		try {
+			const res = await fetch('/api/projects/leaderboard');
+			if (res.ok) {
+				const json = await res.json();
+				if (json.success && json.data) {
+					leaderboardBuilders = json.data.builders || [];
+					recentActivityFeed = json.data.recentActivity || [];
+				}
+			}
+		} catch (e) {
+			console.error('Failed to load leaderboard:', e);
+		} finally {
+			loadingLeaderboard = false;
+		}
+	}
 
 	const categoryMap: Record<string, { label: string; icon: string }> = {
 		all: { label: 'Semua Bidang', icon: '🌐' },
@@ -107,6 +129,9 @@
 			} catch (e) {
 				console.warn('Tracks endpoint query note:', e);
 			}
+
+			// Preload leaderboard
+			loadLeaderboard();
 		} catch (e) {
 			console.error('Failed to load universal projects:', e);
 		} finally {
@@ -185,11 +210,42 @@
 				<span class="btn-icon">📜</span>
 				<span>My Portfolio</span>
 			</a>
+			<a href="/portfolio" class="action-btn showcase-btn">
+				<span class="btn-icon">🌐</span>
+				<span>Showcase Hub</span>
+			</a>
 		</div>
 	</header>
 
-	<!-- LearnLists / Tracks Shelf -->
-	{#if tracks.length > 0}
+	<!-- Main View Switcher -->
+	<div class="main-tabs-bar">
+		<button
+			type="button"
+			class="main-tab-btn"
+			class:active={activeMainTab === 'projects'}
+			onclick={() => (activeMainTab = 'projects')}
+		>
+			📦 Hands-on Projects & Tracks
+		</button>
+		<button
+			type="button"
+			class="main-tab-btn"
+			class:active={activeMainTab === 'leaderboard'}
+			onclick={() => {
+				activeMainTab = 'leaderboard';
+				if (leaderboardBuilders.length === 0) loadLeaderboard();
+			}}
+		>
+			🏆 Builders Hall of Fame
+			{#if leaderboardBuilders.length > 0}
+				<span class="tab-count-pill">{leaderboardBuilders.length}</span>
+			{/if}
+		</button>
+	</div>
+
+	{#if activeMainTab === 'projects'}
+		<!-- LearnLists / Tracks Shelf -->
+		{#if tracks.length > 0}
 		<section class="tracks-section">
 			<div class="section-header">
 				<div>
@@ -362,6 +418,179 @@
 			</div>
 		{/if}
 	</section>
+	{:else}
+		<!-- Builders Hall of Fame Section -->
+		<section class="hall-of-fame-section">
+			<div class="section-header">
+				<div>
+					<div class="hof-badge">🏆 TOP ENGINEERS & BUILDERS</div>
+					<h2 class="section-title">Hall of Fame & Rankings</h2>
+					<p class="section-subtitle">
+						Peringkat developer berdasar bukti proyek nyata (Proof of Work), spesialisasi track, dan kontribusi rekayasa sistem.
+					</p>
+				</div>
+				{#if recentActivityFeed.length > 0}
+					<div class="live-ticker">
+						<span class="ticker-pulse">●</span>
+						<span class="ticker-text">
+							Aktivitas: <strong>@{recentActivityFeed[0].username}</strong> menyelesaikan <code>{recentActivityFeed[0].project_slug}</code>
+						</span>
+					</div>
+				{/if}
+			</div>
+
+			{#if loadingLeaderboard}
+				<div class="loading-state">
+					<div class="spinner"></div>
+					<p>Memuat peringkat builder...</p>
+				</div>
+			{:else if leaderboardBuilders.length === 0}
+				<div class="empty-state">
+					<p>Belum ada aktivitas builder tercatat. Jadilah yang pertama!</p>
+				</div>
+			{:else}
+				<!-- Top 3 Podium -->
+				{#if leaderboardBuilders.length >= 3}
+					<div class="podium-grid">
+						<!-- Silver (2nd) -->
+						<div class="podium-card rank-2">
+							<div class="podium-medal">🥈 #2</div>
+							<div class="podium-avatar">
+								{leaderboardBuilders[1].displayName[0].toUpperCase()}
+							</div>
+							<h3 class="podium-name">{leaderboardBuilders[1].displayName}</h3>
+							<div class="podium-handle">@{leaderboardBuilders[1].username}</div>
+							<span class="podium-badge">{leaderboardBuilders[1].titleBadge}</span>
+							<div class="podium-stats">
+								<div class="pstat">
+									<strong>{leaderboardBuilders[1].completedProjects}</strong>
+									<span>Proyek</span>
+								</div>
+								<div class="pstat">
+									<strong>{leaderboardBuilders[1].verifiedDocs}</strong>
+									<span>Artifacts</span>
+								</div>
+								<div class="pstat">
+									<strong>{leaderboardBuilders[1].xp}</strong>
+									<span>XP</span>
+								</div>
+							</div>
+							<a href={leaderboardBuilders[1].profileUrl} class="podium-link">Lihat Portofolio →</a>
+						</div>
+
+						<!-- Gold (1st) -->
+						<div class="podium-card rank-1">
+							<div class="crown-icon">👑</div>
+							<div class="podium-medal">🥇 #1 CHAMPION</div>
+							<div class="podium-avatar gold-avatar">
+								{leaderboardBuilders[0].displayName[0].toUpperCase()}
+							</div>
+							<h3 class="podium-name">{leaderboardBuilders[0].displayName}</h3>
+							<div class="podium-handle">@{leaderboardBuilders[0].username}</div>
+							<span class="podium-badge gold-badge">{leaderboardBuilders[0].titleBadge}</span>
+							<div class="podium-stats">
+								<div class="pstat">
+									<strong>{leaderboardBuilders[0].completedProjects}</strong>
+									<span>Proyek</span>
+								</div>
+								<div class="pstat">
+									<strong>{leaderboardBuilders[0].verifiedDocs}</strong>
+									<span>Artifacts</span>
+								</div>
+								<div class="pstat">
+									<strong>{leaderboardBuilders[0].xp}</strong>
+									<span>XP</span>
+								</div>
+							</div>
+							<a href={leaderboardBuilders[0].profileUrl} class="podium-link gold-link">Lihat Portofolio →</a>
+						</div>
+
+						<!-- Bronze (3rd) -->
+						<div class="podium-card rank-3">
+							<div class="podium-medal">🥉 #3</div>
+							<div class="podium-avatar">
+								{leaderboardBuilders[2].displayName[0].toUpperCase()}
+							</div>
+							<h3 class="podium-name">{leaderboardBuilders[2].displayName}</h3>
+							<div class="podium-handle">@{leaderboardBuilders[2].username}</div>
+							<span class="podium-badge">{leaderboardBuilders[2].titleBadge}</span>
+							<div class="podium-stats">
+								<div class="pstat">
+									<strong>{leaderboardBuilders[2].completedProjects}</strong>
+									<span>Proyek</span>
+								</div>
+								<div class="pstat">
+									<strong>{leaderboardBuilders[2].verifiedDocs}</strong>
+									<span>Artifacts</span>
+								</div>
+								<div class="pstat">
+									<strong>{leaderboardBuilders[2].xp}</strong>
+									<span>XP</span>
+								</div>
+							</div>
+							<a href={leaderboardBuilders[2].profileUrl} class="podium-link">Lihat Portofolio →</a>
+						</div>
+					</div>
+				{/if}
+
+				<!-- Full Leaderboard Table -->
+				<div class="table-container">
+					<table class="hof-table">
+						<thead>
+							<tr>
+								<th style="width: 70px;">Rank</th>
+								<th>Builder</th>
+								<th>Title Badge</th>
+								<th style="text-align: center;">Verified Projects</th>
+								<th style="text-align: center;">Public Artifacts</th>
+								<th style="text-align: center;">Tracks</th>
+								<th style="text-align: right;">Total XP</th>
+								<th style="text-align: right;">Action</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each leaderboardBuilders as b}
+								<tr class:top-row={b.rank <= 3}>
+									<td class="rank-cell">
+										{#if b.rank === 1}🥇 1
+										{:else if b.rank === 2}🥈 2
+										{:else if b.rank === 3}🥉 3
+										{:else}#{b.rank}
+										{/if}
+									</td>
+									<td class="builder-cell">
+										<div class="b-avatar">{b.displayName[0].toUpperCase()}</div>
+										<div>
+											<div class="b-name">{b.displayName}</div>
+											<div class="b-user">@{b.username}</div>
+										</div>
+									</td>
+									<td>
+										<span class="title-pill">{b.titleBadge}</span>
+									</td>
+									<td style="text-align: center; font-weight: 700; color: #1e3a5f;">
+										{b.completedProjects}
+									</td>
+									<td style="text-align: center; font-weight: 700; color: #2d7a4f;">
+										{b.verifiedDocs}
+									</td>
+									<td style="text-align: center; font-weight: 600;">
+										{b.specializations}
+									</td>
+									<td style="text-align: right; font-weight: 800; color: #1e3a5f;">
+										{b.xp.toLocaleString()} XP
+									</td>
+									<td style="text-align: right;">
+										<a href={b.profileUrl} class="btn-table-profile">Profile →</a>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
+		</section>
+	{/if}
 </div>
 
 <style>
@@ -448,6 +677,329 @@
 
 	.secondary-btn:hover {
 		background: #f0ece3;
+	}
+
+	.showcase-btn {
+		background: #f8f6f1;
+		color: #2d7a4f;
+		border: 1px solid #c6dfd0;
+	}
+
+	.showcase-btn:hover {
+		background: #2d7a4f;
+		color: #ffffff;
+	}
+
+	/* Main Tabs Bar */
+	.main-tabs-bar {
+		display: flex;
+		gap: 0.5rem;
+		margin-bottom: 2rem;
+		border-bottom: 2px solid #ded8cc;
+		padding-bottom: 0.5rem;
+	}
+
+	.main-tab-btn {
+		background: none;
+		border: none;
+		padding: 0.65rem 1.25rem;
+		font-size: 0.95rem;
+		font-weight: 700;
+		color: #718096;
+		cursor: pointer;
+		border-radius: 6px;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		transition: all 0.15s ease;
+	}
+
+	.main-tab-btn:hover {
+		color: #1e3a5f;
+		background: #f8f6f1;
+	}
+
+	.main-tab-btn.active {
+		color: #1e3a5f;
+		background: #f0ece3;
+		border-bottom: 3px solid #1e3a5f;
+		border-radius: 6px 6px 0 0;
+	}
+
+	.tab-count-pill {
+		font-size: 0.72rem;
+		background: #1e3a5f;
+		color: #ffffff;
+		padding: 2px 7px;
+		border-radius: 10px;
+	}
+
+	/* Hall of Fame */
+	.hall-of-fame-section {
+		margin-top: 1rem;
+	}
+
+	.hof-badge {
+		font-size: 0.72rem;
+		font-weight: 800;
+		color: #b8860b;
+		letter-spacing: 0.05em;
+		margin-bottom: 0.35rem;
+	}
+
+	.live-ticker {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		background: #f0fdf4;
+		border: 1px solid #bbf7d0;
+		padding: 0.4rem 0.85rem;
+		border-radius: 6px;
+		font-size: 0.78rem;
+		color: #166534;
+	}
+
+	.ticker-pulse {
+		color: #22c55e;
+		font-size: 0.8rem;
+	}
+
+	.podium-grid {
+		display: grid;
+		grid-template-columns: 1fr 1.15fr 1fr;
+		gap: 1.25rem;
+		align-items: end;
+		margin: 2rem 0 3rem;
+	}
+
+	@media (max-width: 820px) {
+		.podium-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	.podium-card {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		border-radius: 8px;
+		padding: 1.5rem 1.25rem;
+		text-align: center;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		position: relative;
+	}
+
+	.podium-card.rank-1 {
+		border: 2px solid #b8860b;
+		background: #fffdf7;
+		padding: 2rem 1.25rem;
+	}
+
+	.crown-icon {
+		font-size: 1.75rem;
+		margin-bottom: -4px;
+	}
+
+	.podium-medal {
+		font-size: 0.78rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		margin-bottom: 0.75rem;
+		color: #718096;
+	}
+
+	.rank-1 .podium-medal {
+		color: #b8860b;
+	}
+
+	.podium-avatar {
+		width: 56px;
+		height: 56px;
+		border-radius: 50%;
+		background: #1e3a5f;
+		color: #ffffff;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 1.35rem;
+		font-weight: 800;
+		margin-bottom: 0.65rem;
+	}
+
+	.gold-avatar {
+		width: 68px;
+		height: 68px;
+		background: #b8860b;
+		font-size: 1.6rem;
+	}
+
+	.podium-name {
+		font-size: 1.05rem;
+		font-weight: 800;
+		color: #1e3a5f;
+		margin: 0;
+	}
+
+	.podium-handle {
+		font-size: 0.78rem;
+		color: #718096;
+		margin-bottom: 0.5rem;
+	}
+
+	.podium-badge {
+		font-size: 0.7rem;
+		font-weight: 700;
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		padding: 2px 8px;
+		border-radius: 4px;
+		color: #1e3a5f;
+		margin-bottom: 1rem;
+	}
+
+	.gold-badge {
+		background: #fef9c3;
+		border-color: #fde047;
+		color: #854d0e;
+	}
+
+	.podium-stats {
+		display: flex;
+		justify-content: space-around;
+		width: 100%;
+		background: #f8f6f1;
+		border-radius: 6px;
+		padding: 0.65rem 0.5rem;
+		margin-bottom: 1rem;
+	}
+
+	.pstat {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.pstat strong {
+		font-size: 0.92rem;
+		color: #1e3a5f;
+	}
+
+	.pstat span {
+		font-size: 0.68rem;
+		color: #718096;
+	}
+
+	.podium-link {
+		font-size: 0.8rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		text-decoration: none;
+	}
+
+	.podium-link:hover {
+		text-decoration: underline;
+	}
+
+	/* Full Leaderboard Table */
+	.table-container {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		border-radius: 8px;
+		overflow-x: auto;
+	}
+
+	.hof-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.85rem;
+	}
+
+	.hof-table th {
+		background: #f8f6f1;
+		padding: 0.75rem 1rem;
+		border-bottom: 1px solid #ded8cc;
+		color: #4a5568;
+		font-weight: 700;
+		text-align: left;
+		font-size: 0.78rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+
+	.hof-table td {
+		padding: 0.85rem 1rem;
+		border-bottom: 1px solid #edf2f7;
+		vertical-align: middle;
+	}
+
+	.hof-table tr:last-child td {
+		border-bottom: none;
+	}
+
+	.hof-table tr:hover {
+		background: #fafaf9;
+	}
+
+	.rank-cell {
+		font-weight: 800;
+		color: #1e3a5f;
+	}
+
+	.builder-cell {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	.b-avatar {
+		width: 32px;
+		height: 32px;
+		border-radius: 50%;
+		background: #1e3a5f;
+		color: #ffffff;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 0.82rem;
+		font-weight: 700;
+		flex-shrink: 0;
+	}
+
+	.b-name {
+		font-weight: 700;
+		color: #1e3a5f;
+	}
+
+	.b-user {
+		font-size: 0.72rem;
+		color: #718096;
+	}
+
+	.title-pill {
+		font-size: 0.72rem;
+		font-weight: 600;
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		padding: 2px 7px;
+		border-radius: 4px;
+		color: #4a5568;
+	}
+
+	.btn-table-profile {
+		font-size: 0.78rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		text-decoration: none;
+		border: 1px solid #ded8cc;
+		padding: 4px 9px;
+		border-radius: 4px;
+		background: #f8f6f1;
+	}
+
+	.btn-table-profile:hover {
+		background: #1e3a5f;
+		color: #ffffff;
 	}
 
 	/* Tracks Shelf */

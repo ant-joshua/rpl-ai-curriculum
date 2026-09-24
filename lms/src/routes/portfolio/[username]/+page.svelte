@@ -52,6 +52,9 @@
 			<button class="btn-share" onclick={copyProfileLink}>
 				🔗 Share Portfolio
 			</button>
+			<a href="/portfolio/{portfolio?.user?.username}/resume" class="btn-resume">
+				📄 Dev Resume
+			</a>
 		</div>
 	</header>
 
@@ -242,6 +245,26 @@
 
 	.btn-share:hover {
 		background: #152942;
+	}
+
+	.btn-resume {
+		background: #f8f6f1;
+		color: #1e3a5f;
+		border: 1px solid #ded8cc;
+		padding: 0.7rem 1.1rem;
+		border-radius: 6px;
+		font-size: 0.88rem;
+		font-weight: 600;
+		text-decoration: none;
+		display: inline-flex;
+		align-items: center;
+		transition: all 0.15s ease;
+	}
+
+	.btn-resume:hover {
+		background: #1e3a5f;
+		color: #ffffff;
+		border-color: #152942;
 	}
 
 	/* Skills Section */

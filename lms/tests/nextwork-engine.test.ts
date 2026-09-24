@@ -111,4 +111,48 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(markdown).toContain('- AWS Lambda');
 		expect(markdown).toContain('## 🏢 Business Problem');
 	});
+
+	it('parses architecture diagram flow strings into structured nodes', () => {
+		const diagStr = 'User Browser -> CloudFront CDN (Edge Cache) -> S3 Private Origin';
+		const parts = diagStr.split(/\s*->\s*/).filter(Boolean);
+		expect(parts.length).toBe(3);
+		expect(parts[0]).toBe('User Browser');
+		expect(parts[1]).toContain('CloudFront CDN');
+		expect(parts[2]).toContain('S3 Private Origin');
+	});
+
+	it('evaluates solution diff expected elements correctly', () => {
+		const expectedElements = ['aws_s3_bucket', 'acl', 'versioning'];
+		const userCode = `
+			resource "aws_s3_bucket" "prod_assets" {
+				bucket = "my-company-assets"
+				acl    = "private"
+			}
+		`;
+
+		const codeLower = userCode.toLowerCase();
+		const results = expectedElements.map(token => ({
+			token,
+			found: codeLower.includes(token.toLowerCase())
+		}));
+
+		const passedCount = results.filter(r => r.found).length;
+		expect(passedCount).toBe(2);
+		expect(results.find(r => r.token === 'versioning')?.found).toBe(false);
+	});
+
+	it('assigns correct architectural title badges on leaderboard rank', () => {
+		function getTitleBadge(completed: number, certs: number): string {
+			if (completed >= 10 || certs >= 2) return 'Distinguished Architect';
+			if (completed >= 5 || certs >= 1) return 'Senior Systems Builder';
+			if (completed >= 2) return 'Production Engineer';
+			return 'Junior Builder';
+		}
+
+		expect(getTitleBadge(12, 1)).toBe('Distinguished Architect');
+		expect(getTitleBadge(3, 2)).toBe('Distinguished Architect');
+		expect(getTitleBadge(6, 0)).toBe('Senior Systems Builder');
+		expect(getTitleBadge(2, 0)).toBe('Production Engineer');
+		expect(getTitleBadge(1, 0)).toBe('Junior Builder');
+	});
 });

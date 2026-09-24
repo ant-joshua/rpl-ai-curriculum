@@ -6,6 +6,8 @@
 	import { toast } from '$lib/components/ui';
 	import ProjectCopilot from '$lib/components/ProjectCopilot.svelte';
 	import TerminalSimulator from '$lib/components/TerminalSimulator.svelte';
+	import ArchitectureVisualizer from '$lib/components/ArchitectureVisualizer.svelte';
+	import SolutionDiffInspector from '$lib/components/SolutionDiffInspector.svelte';
 
 	let { data } = $props();
 	let project = $derived(data.project);
@@ -16,6 +18,7 @@
 	let username = $state('builder');
 	let isSubmitting = $state(false);
 	let showTerminal = $state(false);
+	let showDiffInspector = $state(false);
 	let verificationStatus = $state<{ passed?: boolean; message?: string } | null>(null);
 
 	// Verification inputs
@@ -196,10 +199,11 @@
 			{/if}
 
 			{#if project.architectureDiag}
-				<div class="architecture-card">
-					<div class="arch-header">📐 Architecture & Data Flow:</div>
-					<pre class="arch-pre">{project.architectureDiag}</pre>
-				</div>
+				<ArchitectureVisualizer
+					diagramString={project.architectureDiag}
+					category={project.category}
+					techs={project.techs}
+				/>
 			{/if}
 
 			<div class="tech-pills">
@@ -409,9 +413,36 @@
 							>
 								{isSubmitting ? 'Memverifikasi...' : 'Verify Milestone (+50 XP) →'}
 							</button>
+							<button
+								type="button"
+								class="btn-inspect-diff"
+								onclick={() => (showDiffInspector = !showDiffInspector)}
+							>
+								{showDiffInspector ? '✕ Sembunyikan Diff' : '🔍 Compare Pattern'}
+							</button>
 						</div>
 					</div>
 				</div>
+
+				{#if showDiffInspector}
+					<div class="diff-inspector-wrapper" in:fade={{ duration: 150 }}>
+						<SolutionDiffInspector
+							stepTitle={activeStep?.title || 'Milestone'}
+							instruction={activeStep?.instruction || ''}
+							userCode={verificationType === 'code' ? proofCode : proofText}
+							expectedElements={activeStep?.expectedElements || []}
+							hint={activeStep?.hint || ''}
+							starterCode={activeStep?.starterCode || ''}
+							onApplySnippet={(snippet) => {
+								if (verificationType === 'code') {
+									proofCode = (proofCode ? proofCode + '\n' : '') + snippet;
+								} else {
+									proofText = (proofText ? proofText + '\n' : '') + snippet;
+								}
+							}}
+						/>
+					</div>
+				{/if}
 
 				{#if showTerminal}
 					<div class="terminal-wrapper" in:fade={{ duration: 150 }}>
@@ -995,6 +1026,31 @@
 		margin-top: 1rem;
 		display: flex;
 		justify-content: flex-end;
+		align-items: center;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+	}
+
+	.btn-inspect-diff {
+		background: #f8f6f1;
+		color: #1e3a5f;
+		border: 1px solid #ded8cc;
+		padding: 0.65rem 1.1rem;
+		border-radius: 6px;
+		font-weight: 600;
+		font-size: 0.88rem;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+
+	.btn-inspect-diff:hover {
+		background: #1e3a5f;
+		color: #ffffff;
+		border-color: #152942;
+	}
+
+	.diff-inspector-wrapper {
+		margin-top: 1.25rem;
 	}
 
 	.btn-verify {
