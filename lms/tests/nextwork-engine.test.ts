@@ -621,4 +621,30 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(restored.nodes[0].label).toBe('Ingress');
 		expect(restored.edges[0].protocol).toBe('TLS 1.3');
 	});
+
+	it('simulates token bucket burst consumption and drop rate accurately', () => {
+		let tokens = 5;
+		let allowed = 0;
+		let dropped = 0;
+
+		for (let i = 0; i < 8; i++) {
+			if (tokens >= 1) {
+				tokens -= 1;
+				allowed++;
+			} else {
+				dropped++;
+			}
+		}
+
+		expect(allowed).toBe(5);
+		expect(dropped).toBe(3);
+		expect(tokens).toBe(0);
+	});
+
+	it('calculates monthly allowed downtime for Google SRE 99.9% SLO', () => {
+		const targetSlo = 99.9;
+		const totalMinutes = 30 * 24 * 60; // 43,200 min in 30 days
+		const allowedDowntimeMinutes = Number((totalMinutes * ((100 - targetSlo) / 100)).toFixed(1));
+		expect(allowedDowntimeMinutes).toBe(43.2);
+	});
 });
