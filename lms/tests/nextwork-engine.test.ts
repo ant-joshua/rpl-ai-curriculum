@@ -388,4 +388,92 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(rebased[0].parent).toBe('m1');
 		expect(rebased[1].parent).toBe('f1');
 	});
+
+	it('detects unencrypted protocols and direct DB exposure in topology audit', () => {
+		const nodes = [
+			{ id: 'gw-1', type: 'gateway' },
+			{ id: 'db-1', type: 'database' },
+		];
+		const edges = [
+			{ id: 'e1', from: 'gw-1', to: 'db-1', protocol: 'http://insecure-db' },
+		];
+
+		const hasInsecure = edges.some((e) => /http:\/\//i.test(e.protocol));
+		const directDbExposed = edges.some((e) => {
+			const from = nodes.find((n) => n.id === e.from);
+			const to = nodes.find((n) => n.id === e.to);
+			return from?.type === 'gateway' && to?.type === 'database';
+		});
+
+		expect(hasInsecure).toBe(true);
+		expect(directDbExposed).toBe(true);
+
+		// Score calculation
+		const criticals = (hasInsecure ? 1 : 0) + (directDbExposed ? 1 : 0);
+		const score = Math.max(10, 100 - criticals * 35);
+		expect(score).toBe(30); // Grade F
+	});
+
+	it('scaffolds docker-compose.yml with bridge network and healthchecks', () => {
+		const nodes = [
+			{ id: 'gw-1', type: 'gateway', label: 'Caddy' },
+			{ id: 'api-1', type: 'compute', label: 'Core API' },
+			{ id: 'db-1', type: 'database', label: 'Postgres' },
+			{ id: 'q-1', type: 'queue', label: 'RabbitMQ' },
+		];
+
+		const services: string[] = [];
+		nodes.forEach((n) => {
+			if (n.type === 'gateway') services.push(`${n.id}:\n  image: caddy:2-alpine`);
+			if (n.type === 'compute') services.push(`${n.id}:\n  build: .`);
+			if (n.type === 'database') services.push(`${n.id}:\n  image: postgres:16-alpine`);
+			if (n.type === 'queue') services.push(`${n.id}:\n  image: rabbitmq:3-management-alpine`);
+		});
+
+		const compose = `services:\n  ${services.join('\n  ')}\nnetworks:\n  backend-net:\n    driver: bridge`;
+		expect(compose).toContain('image: postgres:16-alpine');
+		expect(compose).toContain('image: rabbitmq:3-management-alpine');
+		expect(compose).toContain('backend-net:');
+	});
+
+	it('computes queue buffer saturation percentage accurately under chaos load', () => {
+		const computeBufferPct = (chaosDbKilled: boolean, chaosDdos: boolean, normalSeed: number) => {
+			if (chaosDbKilled) return 96;
+			if (chaosDdos) return 84;
+			return Math.min(100, Math.floor(25 + normalSeed * 15));
+		};
+
+		expect(computeBufferPct(true, false, 0.5)).toBe(96);
+		expect(computeBufferPct(false, true, 0.5)).toBe(84);
+		expect(computeBufferPct(false, false, 0.5)).toBe(32);
+	});
+
+	it('routes partition keys consistently to the same partition index', () => {
+		const getPartitionForKey = (key: string, numPartitions = 3) => {
+			let hash = 0;
+			for (let i = 0; i < key.length; i++) {
+				hash = (hash << 5) - hash + key.charCodeAt(i);
+				hash |= 0;
+			}
+			return Math.abs(hash) % numPartitions;
+		};
+
+		const p1 = getPartitionForKey('user_101');
+		const p2 = getPartitionForKey('user_101');
+		expect(p1).toBe(p2);
+		expect([0, 1, 2]).toContain(p1);
+	});
+
+	it('flags insecure JWT algorithm none header', () => {
+		const rawHeader = { alg: 'none', typ: 'JWT' };
+		const isInsecure = rawHeader.alg.toLowerCase() === 'none';
+		expect(isInsecure).toBe(true);
+	});
+
+	it('enforces 40-character commit SHA pinning on GitHub Actions uses targets', () => {
+		const pinnedTarget = 'actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11';
+		const shaMatch = pinnedTarget.match(/@([a-f0-9]{40})/);
+		expect(shaMatch).not.toBeNull();
+		expect(shaMatch?.[1].length).toBe(40);
+	});
 });

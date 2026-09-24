@@ -49,6 +49,24 @@
 		text?: string;
 	}
 
+	interface SecurityFinding {
+		id: string;
+		title: string;
+		severity: 'CRITICAL' | 'WARNING' | 'PASS';
+		description: string;
+		remediation: string;
+		autoFixable?: boolean;
+	}
+
+	interface CollabPeer {
+		id: string;
+		name: string;
+		color: string;
+		x: number;
+		y: number;
+		lastSeen: number;
+	}
+
 	const toast = {
 		success: (msg: string) => addToast(msg, 'success'),
 		error: (msg: string) => addToast(msg, 'error'),
@@ -73,7 +91,7 @@
 	let currentTool = $state<DrawTool>('select');
 	let strokeColor = $state('#1e3a5f');
 	let strokeWidth = $state(2);
-	let stickyColor = $state('#fef08a'); // Default pastel yellow
+	let stickyColor = $state('#fef08a');
 	let elements = $state<DrawElement[]>([]);
 	let history = $state<DrawElement[][]>([]);
 	let historyStep = $state(-1);
@@ -164,13 +182,24 @@
 	let chaosDdosFlood = $state(false);
 	let packetAnimClock = $state(0);
 
-	// AI Architecture Copilot State
+	// Modals State
 	let showAiModal = $state(false);
 	let aiPrompt = $state('');
 	let isGeneratingAi = $state(false);
+	let showSecurityModal = $state(false);
+	let showExportCodeModal = $state(false);
+	let exportCodeTab = $state<'docker' | 'pulumi' | 'terraform' | 'mermaid'>('docker');
 
 	// Export / Import File Reference
 	let fileInputRef: HTMLInputElement | undefined = $state();
+
+	// Multiplayer Collab State (BroadcastChannel)
+	let myPeerId = $state(`p-${Math.random().toString(36).slice(2, 6)}`);
+	let myPeerName = $state(`Builder-${Math.floor(Math.random() * 899 + 100)}`);
+	const peerColors = ['#1e3a5f', '#2d7a4f', '#b8860b', '#a63d40', '#8b5cf6', '#0ea5e9'];
+	let myPeerColor = $state(peerColors[Math.floor(Math.random() * peerColors.length)]);
+	let collabPeers = $state<Record<string, CollabPeer>>({});
+	let collabChannel: BroadcastChannel | null = null;
 
 	// Animation tick for traffic packets & window resize tracking
 	onMount(() => {
@@ -181,6 +210,38 @@
 			windowHeight = window.innerHeight;
 		};
 		window.addEventListener('resize', handleResize);
+
+		// BroadcastChannel Setup for Multiplayer Cursors
+		try {
+			if (typeof BroadcastChannel !== 'undefined') {
+				collabChannel = new BroadcastChannel('nextwork_canvas_collab');
+				collabChannel.onmessage = (event) => {
+					const msg = event.data;
+					if (msg.type === 'cursor' && msg.id !== myPeerId) {
+						collabPeers[msg.id] = {
+							id: msg.id,
+							name: msg.name,
+							color: msg.color,
+							x: msg.x,
+							y: msg.y,
+							lastSeen: Date.now(),
+						};
+					}
+				};
+			}
+		} catch (e) {
+			// ignore
+		}
+
+		// Prune inactive peers
+		const peerPruneTimer = setInterval(() => {
+			const now = Date.now();
+			Object.keys(collabPeers).forEach((id) => {
+				if (now - collabPeers[id].lastSeen > 6000) {
+					delete collabPeers[id];
+				}
+			});
+		}, 2500);
 
 		// Load from localStorage if available
 		try {
@@ -221,6 +282,8 @@
 				connectSourceId = null;
 				showNodeInspector = false;
 				showAiModal = false;
+				showSecurityModal = false;
+				showExportCodeModal = false;
 			}
 		};
 		const handleKeyUp = (e: KeyboardEvent) => {
@@ -236,6 +299,8 @@
 			window.removeEventListener('resize', handleResize);
 			window.removeEventListener('keydown', handleKeyDown);
 			window.removeEventListener('keyup', handleKeyUp);
+			if (collabChannel) collabChannel.close();
+			clearInterval(peerPruneTimer);
 			cancelAnimationFrame(frameId);
 		};
 	});
@@ -332,6 +397,147 @@
 		if (chaosDdosFlood) return { text: 'SATURATED (RATE LIMITED)', color: '#b8860b', bg: '#fef3c7' };
 		return { text: 'HEALTHY (200 OK)', color: '#2d7a4f', bg: '#dcfce7' };
 	});
+
+	// Security & Threat Audit Engine (CIS/OWASP)
+	let securityAuditFindings = $derived.by(() => {
+		const findings: SecurityFinding[] = [];
+		const hasGateway = nodes.some((n) => n.type === 'gateway');
+		const hasCompute = nodes.some((n) => n.type === 'compute');
+		const hasDatabase = nodes.some((n) => n.type === 'database');
+		const hasSecurity = nodes.some((n) => n.type === 'security' || /waf|shield|guard/i.test(n.label));
+
+		// Check 1: Ingress WAF Protection
+		if (!hasSecurity) {
+			findings.push({
+				id: 'sec-waf',
+				title: 'Missing Edge WAF / Rate Limiter',
+				severity: 'WARNING',
+				description: 'Lalu lintas publik langsung masuk tanpa inspeksi layer WAF. Rentan bot flood dan DDoS.',
+				remediation: 'Pasang node WAF & DDoS Shield di depan API Gateway.',
+				autoFixable: true,
+			});
+		} else {
+			findings.push({
+				id: 'sec-waf-pass',
+				title: 'Edge WAF / DDoS Shield Terpasang',
+				severity: 'PASS',
+				description: 'Semua request disaring layer keamanan sebelum mencapai compute worker.',
+				remediation: 'Tidak ada tindakan diperlukan.',
+			});
+		}
+
+		// Check 2: Direct Database Exposure
+		const directDbExposed = edges.some((e) => {
+			const from = nodes.find((n) => n.id === e.from);
+			const to = nodes.find((n) => n.id === e.to);
+			return from?.type === 'gateway' && to?.type === 'database';
+		});
+
+		if (directDbExposed) {
+			findings.push({
+				id: 'sec-db-expose',
+				title: 'Direct Database Exposure to Gateway',
+				severity: 'CRITICAL',
+				description: 'Database terkoneksi langsung ke gateway publik tanpa lapisan backend API compute!',
+				remediation: 'Putus kabel gateway ke database dan tempatkan Compute Worker sebagai perantara.',
+				autoFixable: false,
+			});
+		} else if (hasDatabase) {
+			findings.push({
+				id: 'sec-db-isolated',
+				title: 'Database Terisolasi di Private Subnet',
+				severity: 'PASS',
+				description: 'Database tidak terekspos langsung ke publik dan hanya dapat diakses oleh compute runtime.',
+				remediation: 'Tidak ada tindakan diperlukan.',
+			});
+		}
+
+		// Check 3: Cache Layer Optimization
+		const hasCache = nodes.some((n) => n.type === 'database' && /cache|redis|kv/i.test(n.label));
+		if (hasDatabase && !hasCache) {
+			findings.push({
+				id: 'sec-cache-missing',
+				title: 'Missing In-Memory Cache (Risk of DB Thundering Herd)',
+				severity: 'WARNING',
+				description: 'Setiap request membaca database utama langsung tanpa cache layer in-memory.',
+				remediation: 'Tambahkan Redis atau Workers KV cache layer di antara API Worker dan database.',
+				autoFixable: true,
+			});
+		}
+
+		// Check 4: Transport Security
+		const hasInsecureEdge = edges.some((e) => /http:\/\//i.test(e.protocol));
+		if (hasInsecureEdge) {
+			findings.push({
+				id: 'sec-tls-missing',
+				title: 'Insecure Plaintext Protocol (Non-TLS)',
+				severity: 'CRITICAL',
+				description: 'Ditemukan kabel transmisi data yang menggunakan plaintext HTTP tanpa enkripsi TLS.',
+				remediation: 'Ganti semua protokol koneksi ke HTTPS atau TLS 1.3.',
+				autoFixable: false,
+			});
+		}
+
+		return findings;
+	});
+
+	let securityScore = $derived.by(() => {
+		const criticals = securityAuditFindings.filter((f) => f.severity === 'CRITICAL').length;
+		const warnings = securityAuditFindings.filter((f) => f.severity === 'WARNING').length;
+		const base = 100 - criticals * 35 - warnings * 15;
+		return Math.max(10, Math.min(100, base));
+	});
+
+	let securityGrade = $derived.by(() => {
+		if (securityScore >= 90) return { grade: 'A+', color: '#2d7a4f', bg: '#dcfce7' };
+		if (securityScore >= 80) return { grade: 'A', color: '#2d7a4f', bg: '#dcfce7' };
+		if (securityScore >= 70) return { grade: 'B', color: '#b8860b', bg: '#fef3c7' };
+		if (securityScore >= 50) return { grade: 'C', color: '#b8860b', bg: '#fef3c7' };
+		return { grade: 'F', color: '#a63d40', bg: '#fee2e2' };
+	});
+
+	// Auto-fix remediation helper
+	function applyAutoFix(findingId: string) {
+		if (findingId === 'sec-waf') {
+			const wafId = `waf-${Date.now().toString(36).slice(-4)}`;
+			const gw = nodes.find((n) => n.type === 'gateway');
+			const newWaf: ArchNode = {
+				id: wafId,
+				label: 'Cloudflare WAF & Shield',
+				type: 'security',
+				provider: 'Cloudflare Edge Guard',
+				x: gw ? gw.x - 240 : 40,
+				y: gw ? gw.y : 180,
+				width: 220,
+				height: 84,
+				specs: { engine: 'OWASP Core Ruleset 3.3', notes: 'Automated Rate Limiting' }
+			};
+			nodes = [newWaf, ...nodes];
+			if (gw) {
+				edges = [{ id: `e-waf-${Date.now()}`, from: wafId, to: gw.id, protocol: 'TLS 1.3 / Clean Traffic', latencyMs: 1 }, ...edges];
+			}
+			toast.success('🛡️ WAF Shield berhasil disematkan!');
+		} else if (findingId === 'sec-cache-missing') {
+			const cacheId = `cache-${Date.now().toString(36).slice(-4)}`;
+			const app = nodes.find((n) => n.type === 'compute');
+			const newCache: ArchNode = {
+				id: cacheId,
+				label: 'Redis / Workers KV Cache',
+				type: 'database',
+				provider: 'Workers KV',
+				x: app ? app.x + 300 : 680,
+				y: app ? app.y + 120 : 300,
+				width: 220,
+				height: 84,
+				specs: { engine: 'Key-Value In-Memory', ttl: '600s' }
+			};
+			nodes = [...nodes, newCache];
+			if (app) {
+				edges = [...edges, { id: `e-cache-${Date.now()}`, from: app.id, to: cacheId, protocol: 'KV Fast Path', latencyMs: 1 }];
+			}
+			toast.success('⚡ In-Memory Cache layer berhasil ditambahkan!');
+		}
+	}
 
 	// Canvas Coordinate Conversion
 	function screenToCanvas(screenX: number, screenY: number) {
@@ -435,6 +641,20 @@
 	}
 
 	function handleCanvasPointerMove(e: PointerEvent) {
+		const pos = screenToCanvas(e.clientX, e.clientY);
+
+		// Broadcast cursor position to peers via BroadcastChannel
+		if (collabChannel) {
+			collabChannel.postMessage({
+				type: 'cursor',
+				id: myPeerId,
+				name: myPeerName,
+				color: myPeerColor,
+				x: Math.round(pos.x),
+				y: Math.round(pos.y),
+			});
+		}
+
 		if (isPanning) {
 			panX = e.clientX - panStartX;
 			panY = e.clientY - panStartY;
@@ -442,7 +662,6 @@
 		}
 
 		if (isDraggingNode && dragNodeId) {
-			const pos = screenToCanvas(e.clientX, e.clientY);
 			nodes = nodes.map((n) =>
 				n.id === dragNodeId
 					? { ...n, x: Math.round(pos.x - dragOffset.x), y: Math.round(pos.y - dragOffset.y) }
@@ -452,7 +671,6 @@
 		}
 
 		if (isDrawing && currentDrawElement) {
-			const pos = screenToCanvas(e.clientX, e.clientY);
 			if (currentDrawElement.tool === 'pen' && currentDrawElement.points) {
 				currentDrawElement.points = [...currentDrawElement.points, { x: pos.x, y: pos.y }];
 			} else {
@@ -598,11 +816,6 @@
 		}
 	}
 
-	function removeEdge(edgeId: string) {
-		edges = edges.filter((e) => e.id !== edgeId);
-		toast.info('Koneksi dihapus.');
-	}
-
 	// Node drag initiation
 	function startNodeDrag(e: MouseEvent, node: ArchNode) {
 		if (connectSourceId) {
@@ -741,6 +954,56 @@
 		return out.join('\n\n');
 	});
 
+	let dockerComposeScaffold = $derived.by(() => {
+		const out = [
+			'# Production Docker Compose generated by NextWork Canvas',
+			'version: "3.8"',
+			'',
+			'services:',
+		];
+		nodes.forEach((n) => {
+			const safe = n.id.toLowerCase().replace(/[^a-z0-9]/g, '-');
+			if (n.type === 'gateway') {
+				out.push(`  ${safe}:\n    image: caddy:2-alpine\n    ports:\n      - "80:80"\n      - "443:443"\n    restart: always\n    networks:\n      - backend-net\n`);
+			} else if (n.type === 'compute') {
+				out.push(`  ${safe}:\n    build: .\n    environment:\n      - PORT=3000\n      - NODE_ENV=production\n    restart: on-failure\n    networks:\n      - backend-net\n`);
+			} else if (n.type === 'database') {
+				out.push(`  ${safe}:\n    image: postgres:16-alpine\n    environment:\n      - POSTGRES_DB=app_db\n      - POSTGRES_USER=postgres\n      - POSTGRES_PASSWORD=secret\n    volumes:\n      - ${safe}_data:/var/lib/postgresql/data\n    healthcheck:\n      test: ["CMD-SHELL", "pg_isready -U postgres"]\n      interval: 5s\n      timeout: 5s\n      retries: 5\n    networks:\n      - backend-net\n`);
+			} else if (n.type === 'queue') {
+				out.push(`  ${safe}:\n    image: rabbitmq:3-management-alpine\n    ports:\n      - "5672:5672"\n      - "15672:15672"\n    networks:\n      - backend-net\n`);
+			} else if (n.type === 'storage') {
+				out.push(`  ${safe}:\n    image: minio/minio:latest\n    command: server /data --console-address ":9001"\n    environment:\n      - MINIO_ROOT_USER=admin\n      - MINIO_ROOT_PASSWORD=password\n    networks:\n      - backend-net\n`);
+			} else {
+				out.push(`  ${safe}:\n    image: redis:7-alpine\n    restart: always\n    networks:\n      - backend-net\n`);
+			}
+		});
+		out.push('networks:\n  backend-net:\n    driver: bridge');
+		return out.join('\n');
+	});
+
+	let pulumiScaffold = $derived.by(() => {
+		const out = [
+			'import * as pulumi from "@pulumi/pulumi";',
+			'import * as cloudflare from "@pulumi/cloudflare";',
+			'',
+			'const config = new pulumi.Config();',
+			'const zoneId = config.require("zoneId");',
+			'const accountId = config.require("accountId");',
+			'',
+		];
+		nodes.forEach((n) => {
+			const safe = n.id.replace(/[^a-zA-Z0-9]/g, '_');
+			if (n.type === 'gateway') {
+				out.push(`export const ${safe} = new cloudflare.WorkerRoute("${safe}", {\n    zoneId,\n    pattern: "*example.com/*",\n    scriptName: "${n.label.toLowerCase()}",\n});`);
+			} else if (n.type === 'database') {
+				out.push(`export const ${safe} = new cloudflare.D1Database("${safe}", {\n    accountId,\n    name: "${safe}_db",\n});`);
+			} else if (n.type === 'storage') {
+				out.push(`export const ${safe} = new cloudflare.R2Bucket("${safe}", {\n    accountId,\n    name: "${safe}-bucket",\n});`);
+			}
+		});
+		return out.join('\n\n');
+	});
+
 	// Multi-format Export Handlers
 	function exportSvg() {
 		const svgEl = document.getElementById('whiteboard-svg-canvas');
@@ -785,16 +1048,6 @@
 			URL.revokeObjectURL(url);
 		};
 		img.src = url;
-	}
-
-	function copyMermaid() {
-		navigator.clipboard.writeText(mermaidDiagram);
-		toast.success('Mermaid code disalin ke clipboard!');
-	}
-
-	function copyTerraform() {
-		navigator.clipboard.writeText(terraformScaffold);
-		toast.success('Terraform HCL disalin ke clipboard!');
 	}
 
 	function saveArchitectureFile() {
@@ -916,6 +1169,23 @@
 
 		<!-- Action Buttons -->
 		<div class="action-group">
+			<!-- Collab Peers Badge -->
+			<div class="collab-badge" title="Multiplayer collaborative tabs sync aktif">
+				<span class="collab-dot"></span>
+				<span>{Object.keys(collabPeers).length + 1} Online</span>
+			</div>
+
+			<!-- Security Audit Trigger -->
+			<button
+				type="button"
+				class="btn-sec-audit"
+				style="background: {securityGrade.bg}; color: {securityGrade.color}; border-color: {securityGrade.color};"
+				onclick={() => (showSecurityModal = true)}
+				title="Audit arsitektur sistem (CIS & OWASP)"
+			>
+				🛡️ Audit: Grade {securityGrade.grade}
+			</button>
+
 			<!-- AI Copilot Prompt Trigger -->
 			<button
 				type="button"
@@ -926,7 +1196,17 @@
 				✨ AI Copilot
 			</button>
 
-			<!-- Export Dropdown / Buttons -->
+			<!-- Code Exporter Trigger -->
+			<button
+				type="button"
+				class="btn-top"
+				onclick={() => (showExportCodeModal = true)}
+				title="Ekspor ke Docker Compose, Pulumi, Terraform, Mermaid"
+			>
+				💻 Export Code
+			</button>
+
+			<!-- Export File Buttons -->
 			<button type="button" class="btn-top" onclick={exportPng} title="Export screenshot PNG">
 				🖼️ PNG
 			</button>
@@ -1017,17 +1297,6 @@
 						🧹 Reset Chaos
 					</button>
 				{/if}
-			</div>
-
-			<div class="tool-divider"></div>
-
-			<div class="tool-section">
-				<button type="button" class="btn-sm" onclick={copyMermaid} title="Copy Mermaid code">
-					📊 Copy Mermaid
-				</button>
-				<button type="button" class="btn-sm" onclick={copyTerraform} title="Copy Terraform HCL">
-					🏗️ Copy Terraform
-				</button>
 			</div>
 		{:else}
 			<!-- Whiteboard Tools -->
@@ -1181,32 +1450,49 @@
 					<marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
 						<polygon points="0 0, 8 3, 0 6" fill="#1e3a5f" />
 					</marker>
+					<marker id="arrowhead-warn" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+						<polygon points="0 0, 8 3, 0 6" fill="#b8860b" />
+					</marker>
 					<marker id="arrowhead-crit" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
 						<polygon points="0 0, 8 3, 0 6" fill="#a63d40" />
 					</marker>
 				</defs>
 
-				<!-- Architecture Connectors (Wires) -->
+				<!-- Architecture Connectors (Wires with Bottleneck Heatmap) -->
 				{#each edges as edge}
 					{@const fromNode = nodes.find((n) => n.id === edge.from)}
 					{@const toNode = nodes.find((n) => n.id === edge.to)}
 					{#if fromNode && toNode}
 						{@const isEdgeDown = fromNode.isDown || toNode.isDown || (chaosDbKilled && (toNode.type === 'database' || fromNode.type === 'database'))}
+						{@const wireLatency = isEdgeDown ? 999 : chaosLatencySpike ? (edge.latencyMs + 820) : chaosDdosFlood ? (edge.latencyMs * 5) : edge.latencyMs}
+						{@const wireColor = isEdgeDown ? '#a63d40' : wireLatency > 300 ? '#a63d40' : wireLatency > 50 ? '#b8860b' : '#1e3a5f'}
+						{@const markerId = isEdgeDown || wireLatency > 300 ? 'arrowhead-crit' : wireLatency > 50 ? 'arrowhead-warn' : 'arrowhead'}
 						{@const pathD = getConnectorPath(fromNode, toNode)}
+
 						<!-- Wire track -->
 						<path
 							d={pathD}
 							class="arch-wire-bg"
-							stroke={isEdgeDown ? '#fca5a5' : '#e2e8f0'}
+							stroke={isEdgeDown ? '#fee2e2' : '#f1ede4'}
 						/>
-						<!-- Active wire line -->
+						<!-- Active wire line (Heatmap color) -->
 						<path
 							d={pathD}
 							class="arch-wire"
-							stroke={isEdgeDown ? '#a63d40' : '#1e3a5f'}
-							stroke-dasharray={chaosLatencySpike ? '6 6' : 'none'}
-							marker-end="url(#{isEdgeDown ? 'arrowhead-crit' : 'arrowhead'})"
+							stroke={wireColor}
+							stroke-width={wireLatency > 300 ? 3.5 : 2}
+							stroke-dasharray={chaosLatencySpike || isEdgeDown ? '6 6' : 'none'}
+							marker-end="url(#{markerId})"
 						/>
+
+						<!-- Real-time Latency Pill on Cable -->
+						{@const midPos = getPacketPosition(fromNode, toNode, 0.5)}
+						<g transform="translate({midPos.x - 24}, {midPos.y - 12})">
+							<rect width="48" height="18" rx="9" fill="#ffffff" stroke={wireColor} stroke-width="1.5" />
+							<text x="24" y="12" text-anchor="middle" font-size="9" font-weight="700" fill={wireColor}>
+								{isEdgeDown ? 'FAIL' : `${wireLatency}ms`}
+							</text>
+						</g>
 
 						<!-- Live Animated Traffic Packets along the wire -->
 						{#if isSimulating}
@@ -1216,8 +1502,8 @@
 								<circle
 									cx={pos.x}
 									cy={pos.y}
-									r={chaosDdosFlood ? 5 : 4}
-									fill={isEdgeDown ? '#a63d40' : '#2d7a4f'}
+									r={chaosDdosFlood ? 5.5 : 4}
+									fill={wireColor}
 									stroke="#ffffff"
 									stroke-width="1.5"
 								/>
@@ -1386,6 +1672,16 @@
 
 			<!-- HTML Draggable Nodes Overlay -->
 			<div class="nodes-layer">
+				<!-- Multiplayer Peers Live Cursors -->
+				{#each Object.values(collabPeers) as peer}
+					<div class="peer-cursor" style="left: {peer.x}px; top: {peer.y}px;">
+						<svg width="18" height="18" viewBox="0 0 16 16" fill="none">
+							<path d="M1 1L6 14L8.5 8.5L14 6L1 1Z" fill={peer.color} stroke="#ffffff" stroke-width="1.5" />
+						</svg>
+						<span class="peer-badge" style="background: {peer.color};">{peer.name}</span>
+					</div>
+				{/each}
+
 				{#each nodes as node}
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div
@@ -1429,6 +1725,23 @@
 							<div class="node-sub">{node.provider}</div>
 							{#if node.specs?.engine}
 								<div class="node-spec-tag">{node.specs.engine}</div>
+							{/if}
+
+							<!-- Queue Buffer Saturation Gauge -->
+							{#if node.type === 'queue'}
+								{@const bufferPct = chaosDbKilled ? 96 : chaosDdosFlood ? 84 : Math.min(100, Math.floor(25 + Math.sin(packetAnimClock * 8) * 15))}
+								<div class="queue-buffer-bar">
+									<div class="queue-buffer-label">
+										<span>Buffer Saturation:</span>
+										<strong style="color: {bufferPct > 80 ? '#a63d40' : bufferPct > 50 ? '#b8860b' : '#2d7a4f'};">{bufferPct}%</strong>
+									</div>
+									<div class="buffer-track">
+										<div
+											class="buffer-fill"
+											style="width: {bufferPct}%; background: {bufferPct > 80 ? '#a63d40' : bufferPct > 50 ? '#b8860b' : '#2d7a4f'};"
+										></div>
+									</div>
+								</div>
 							{/if}
 						</div>
 
@@ -1606,6 +1919,137 @@
 					</button>
 					<button type="button" class="btn-insp-danger" onclick={() => removeNode(selectedNode.id)}>
 						🗑️ Delete Node
+					</button>
+				</div>
+			</div>
+		</div>
+	{/if}
+
+	<!-- Security & Architecture Threat Audit Modal (CIS / OWASP) -->
+	{#if showSecurityModal}
+		<div class="modal-backdrop" onclick={() => (showSecurityModal = false)}>
+			<div class="modal-content sec-modal" onclick={(e) => e.stopPropagation()}>
+				<div class="modal-header sec-header">
+					<div class="sec-score-badge" style="background: {securityGrade.bg}; color: {securityGrade.color}; border: 1px solid {securityGrade.color};">
+						<span class="score-num">{securityScore}</span>
+						<span class="grade-letter">{securityGrade.grade}</span>
+					</div>
+					<div>
+						<h2>Architecture Security & Threat Audit</h2>
+						<p>Analisis topologi keamanan berdasarkan prinsip CIS Benchmark & OWASP Distributed Topologies.</p>
+					</div>
+				</div>
+
+				<div class="modal-body sec-findings-list">
+					{#each securityAuditFindings as finding}
+						<div class="finding-card {finding.severity.toLowerCase()}">
+							<div class="finding-top">
+								<span class="finding-badge {finding.severity.toLowerCase()}">{finding.severity}</span>
+								<h4>{finding.title}</h4>
+							</div>
+							<p class="finding-desc">{finding.description}</p>
+							<div class="finding-action-row">
+								<span class="remediation-text"><strong>Rekomendasi:</strong> {finding.remediation}</span>
+								{#if finding.autoFixable}
+									<button
+										type="button"
+										class="btn-autofix"
+										onclick={() => applyAutoFix(finding.id)}
+									>
+										⚡ 1-Click Auto-Fix
+									</button>
+								{/if}
+							</div>
+						</div>
+					{/each}
+				</div>
+
+				<div class="modal-footer">
+					<button type="button" class="btn-cancel" onclick={() => (showSecurityModal = false)}>
+						Tutup Laporan
+					</button>
+				</div>
+			</div>
+		</div>
+	{/if}
+
+	<!-- Code Export Modal (Docker Compose, Pulumi, Terraform, Mermaid) -->
+	{#if showExportCodeModal}
+		<div class="modal-backdrop" onclick={() => (showExportCodeModal = false)}>
+			<div class="modal-content code-modal" onclick={(e) => e.stopPropagation()}>
+				<div class="modal-header">
+					<h2>Export Infrastructure Code</h2>
+					<p>Kode arsitektur siap pakai untuk deployment otomatis.</p>
+				</div>
+
+				<div class="code-tab-bar">
+					<button
+						type="button"
+						class="code-tab"
+						class:active={exportCodeTab === 'docker'}
+						onclick={() => (exportCodeTab = 'docker')}
+					>
+						🐳 Docker Compose
+					</button>
+					<button
+						type="button"
+						class="code-tab"
+						class:active={exportCodeTab === 'pulumi'}
+						onclick={() => (exportCodeTab = 'pulumi')}
+					>
+						🔮 Pulumi (TS)
+					</button>
+					<button
+						type="button"
+						class="code-tab"
+						class:active={exportCodeTab === 'terraform'}
+						onclick={() => (exportCodeTab = 'terraform')}
+					>
+						🏗️ Terraform HCL
+					</button>
+					<button
+						type="button"
+						class="code-tab"
+						class:active={exportCodeTab === 'mermaid'}
+						onclick={() => (exportCodeTab = 'mermaid')}
+					>
+						📊 Mermaid Flowchart
+					</button>
+				</div>
+
+				<div class="modal-body">
+					{#if exportCodeTab === 'docker'}
+						<pre class="code-box"><code>{dockerComposeScaffold}</code></pre>
+					{:else if exportCodeTab === 'pulumi'}
+						<pre class="code-box"><code>{pulumiScaffold}</code></pre>
+					{:else if exportCodeTab === 'terraform'}
+						<pre class="code-box"><code>{terraformScaffold}</code></pre>
+					{:else}
+						<pre class="code-box"><code>{mermaidDiagram}</code></pre>
+					{/if}
+				</div>
+
+				<div class="modal-footer">
+					<button
+						type="button"
+						class="btn-cancel"
+						onclick={() => {
+							const text =
+								exportCodeTab === 'docker'
+									? dockerComposeScaffold
+									: exportCodeTab === 'pulumi'
+									? pulumiScaffold
+									: exportCodeTab === 'terraform'
+									? terraformScaffold
+									: mermaidDiagram;
+							navigator.clipboard.writeText(text);
+							toast.success('Kode disalin ke clipboard!');
+						}}
+					>
+						📋 Salin Kode
+					</button>
+					<button type="button" class="btn-generate" onclick={() => (showExportCodeModal = false)}>
+						Selesai
 					</button>
 				</div>
 			</div>
@@ -1798,6 +2242,40 @@
 		display: flex;
 		align-items: center;
 		gap: 0.45rem;
+	}
+
+	.collab-badge {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.75rem;
+		font-weight: 700;
+		padding: 0.3rem 0.55rem;
+		background: #f1ede4;
+		border: 1px solid #ded8cc;
+		border-radius: 4px;
+		color: #1e3a5f;
+	}
+	.collab-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: #2d7a4f;
+		animation: pulse 1.8s infinite;
+	}
+
+	@keyframes pulse {
+		0%, 100% { opacity: 1; }
+		50% { opacity: 0.4; }
+	}
+
+	.btn-sec-audit {
+		font-size: 0.8rem;
+		font-weight: 700;
+		padding: 0.4rem 0.7rem;
+		border: 1px solid;
+		border-radius: 4px;
+		cursor: pointer;
 	}
 
 	.btn-ai-prompt {
@@ -1998,11 +2476,11 @@
 
 	.arch-wire-bg {
 		fill: none;
-		stroke-width: 5;
+		stroke-width: 6;
 	}
 	.arch-wire {
 		fill: none;
-		stroke-width: 2;
+		transition: stroke 0.3s;
 	}
 
 	.sticky-text-wrapper {
@@ -2031,6 +2509,27 @@
 		left: 0;
 		pointer-events: none;
 		z-index: 20;
+	}
+
+	/* Multiplayer Peer Cursor */
+	.peer-cursor {
+		position: absolute;
+		pointer-events: none;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		transform: translate(-2px, -2px);
+		z-index: 99;
+		transition: left 0.08s linear, top 0.08s linear;
+	}
+	.peer-badge {
+		font-size: 0.65rem;
+		font-weight: 700;
+		color: #ffffff;
+		padding: 0.1rem 0.35rem;
+		border-radius: 3px;
+		margin-top: 2px;
+		white-space: nowrap;
 	}
 
 	.node-card {
@@ -2072,6 +2571,9 @@
 	}
 	.node-card.type-storage {
 		border-left: 4px solid #3b82f6;
+	}
+	.node-card.type-security {
+		border-left: 4px solid #a63d40;
 	}
 	.node-card.type-ai {
 		border-left: 4px solid #ec4899;
@@ -2137,6 +2639,30 @@
 		color: #1e3a5f;
 		padding: 0.15rem 0.4rem;
 		border-radius: 3px;
+	}
+
+	/* Queue Buffer Saturation Bar */
+	.queue-buffer-bar {
+		margin-top: 0.45rem;
+		padding-top: 0.35rem;
+		border-top: 1px dashed #ded8cc;
+	}
+	.queue-buffer-label {
+		display: flex;
+		justify-content: space-between;
+		font-size: 0.65rem;
+		color: #64748b;
+		margin-bottom: 0.2rem;
+	}
+	.buffer-track {
+		height: 4px;
+		background: #e2e8f0;
+		border-radius: 2px;
+		overflow: hidden;
+	}
+	.buffer-fill {
+		height: 100%;
+		transition: width 0.3s, background-color 0.3s;
 	}
 
 	.port-out {
@@ -2454,6 +2980,168 @@
 		max-width: 92vw;
 		padding: 1.5rem;
 		box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+	}
+
+	.modal-content.sec-modal,
+	.modal-content.code-modal {
+		width: 720px;
+		max-height: 85vh;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.sec-header {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+
+	.sec-score-badge {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		width: 54px;
+		height: 54px;
+		border-radius: 8px;
+		flex-shrink: 0;
+	}
+	.sec-score-badge .score-num {
+		font-size: 1.1rem;
+		font-weight: 800;
+		line-height: 1;
+	}
+	.sec-score-badge .grade-letter {
+		font-size: 0.7rem;
+		font-weight: 700;
+	}
+
+	.sec-findings-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		overflow-y: auto;
+		max-height: 55vh;
+		padding-right: 0.25rem;
+	}
+
+	.finding-card {
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 0.75rem 1rem;
+		background: #ffffff;
+	}
+	.finding-card.critical {
+		border-color: #fca5a5;
+		background: #fef2f2;
+	}
+	.finding-card.warning {
+		border-color: #fde68a;
+		background: #fffbeb;
+	}
+	.finding-card.pass {
+		border-color: #bbf7d0;
+		background: #f0fdf4;
+	}
+
+	.finding-top {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.35rem;
+	}
+
+	.finding-top h4 {
+		margin: 0;
+		font-size: 0.88rem;
+		font-weight: 700;
+	}
+
+	.finding-badge {
+		font-size: 0.65rem;
+		font-weight: 800;
+		padding: 0.15rem 0.4rem;
+		border-radius: 3px;
+	}
+	.finding-badge.critical {
+		background: #a63d40;
+		color: #ffffff;
+	}
+	.finding-badge.warning {
+		background: #b8860b;
+		color: #ffffff;
+	}
+	.finding-badge.pass {
+		background: #2d7a4f;
+		color: #ffffff;
+	}
+
+	.finding-desc {
+		font-size: 0.8rem;
+		color: #334155;
+		margin: 0 0 0.5rem 0;
+	}
+
+	.finding-action-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font-size: 0.75rem;
+		gap: 0.5rem;
+	}
+
+	.btn-autofix {
+		font-size: 0.75rem;
+		font-weight: 700;
+		padding: 0.25rem 0.6rem;
+		background: #1e3a5f;
+		color: #ffffff;
+		border: none;
+		border-radius: 4px;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.btn-autofix:hover {
+		background: #152942;
+	}
+
+	/* Code Exporter Tabs & Box */
+	.code-tab-bar {
+		display: flex;
+		gap: 0.4rem;
+		border-bottom: 1px solid #ded8cc;
+		padding-bottom: 0.5rem;
+		margin-top: 0.75rem;
+	}
+
+	.code-tab {
+		font-size: 0.8rem;
+		font-weight: 600;
+		padding: 0.4rem 0.75rem;
+		border: 1px solid transparent;
+		background: transparent;
+		cursor: pointer;
+		border-radius: 4px;
+		color: #64748b;
+	}
+	.code-tab.active {
+		background: #f1ede4;
+		border-color: #ded8cc;
+		color: #1e3a5f;
+		font-weight: 700;
+	}
+
+	.code-box {
+		background: #0f172a;
+		color: #f8fafc;
+		padding: 1rem;
+		border-radius: 6px;
+		font-family: 'JetBrains Mono', 'Fira Code', monospace;
+		font-size: 0.8rem;
+		line-height: 1.5;
+		overflow-x: auto;
+		max-height: 50vh;
+		margin: 0;
 	}
 
 	.ai-badge {

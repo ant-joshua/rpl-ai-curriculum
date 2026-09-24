@@ -13,9 +13,12 @@ export interface Project {
   slug: string;
   title: string;
   description: string;
+  category?: string;
   techs: string[];
   difficulty: string;
   timeEstimate: string;
+  scenario?: string;
+  architectureDiag?: string;
   steps: Step[];
 }
 

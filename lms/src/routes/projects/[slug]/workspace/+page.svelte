@@ -10,15 +10,16 @@
 	import { Button, ConfirmDialog } from '$lib/components/ui';
 	import { useConfirmDialog } from '$lib/composables';
 	import SolutionDiffInspector from '$lib/components/SolutionDiffInspector.svelte';
+	import ArchitectureVisualizer from '$lib/components/ArchitectureVisualizer.svelte';
 
 	let { data } = $props();
-	let project = $state<Project>(data.project);
+	let project = $state<any>(data.project);
 	let currentStepIdx = $state(0);
 	let code = $state('');
 	let showHint = $state(false);
 	let showDiff = $state(false);
 	let verifyResult = $state<{passed: boolean; checks: any[]; message: string} | null>(null);
-	let activeTab = $state<'code' | 'preview'>('code');
+	let activeTab = $state<'code' | 'preview' | 'architecture'>('code');
 	let mobileTab = $state<'instructions' | 'code' | 'preview'>('instructions');
 	let verifying = $state(false);
 	let saving = $state(false);
@@ -342,6 +343,12 @@
 						class="panel-tab{activeTab === 'preview' ? ' active' : ''}"
 						onclick={() => (activeTab = 'preview')}
 					>👁️ Preview</Button>
+					<Button
+						variant="ghost"
+						size="sm"
+						class="panel-tab{activeTab === 'architecture' ? ' active' : ''}"
+						onclick={() => (activeTab = 'architecture')}
+					>📐 Topology</Button>
 				</div>
 
 				<div class="panel-content">
@@ -356,16 +363,32 @@
 								autoSaveTimer = setTimeout(saveProgress, 2000);
 							}}
 						/>
-					{:else if isBrowserProject}
-						<CodeSandbox bind:code />
-					{:else}
-						<ServerPreview
-							projectSlug={project?.slug}
-							techs={project?.techs}
-							stepTitle={currentStep?.title}
-							stepInstruction={currentStep?.instruction}
-							starterCode={code}
-						/>
+					{:else if activeTab === 'preview'}
+						{#if isBrowserProject}
+							<CodeSandbox bind:code />
+						{:else}
+							<ServerPreview
+								projectSlug={project?.slug}
+								techs={project?.techs}
+								stepTitle={currentStep?.title}
+								stepInstruction={currentStep?.instruction}
+								starterCode={code}
+							/>
+						{/if}
+					{:else if activeTab === 'architecture'}
+						<div class="workspace-arch-wrapper">
+							<div class="arch-top-bar">
+								<span class="arch-badge">⚡ LIVE SYSTEM DESIGN TOPOLOGY</span>
+								<a href="/whiteboard" target="_blank" rel="noopener noreferrer" class="btn-open-whiteboard">
+									Buka Full Whiteboard ↗
+								</a>
+							</div>
+							<ArchitectureVisualizer
+								diagramString={project?.architectureDiag}
+								category={project?.category}
+								techs={project?.techs || []}
+							/>
+						</div>
 					{/if}
 				</div>
 			</div>
@@ -621,5 +644,41 @@
 		.step-dot { width: 24px; height: 24px; font-size: 0.7rem; }
 
 		.verify-btn, .next-btn { min-height: 44px; padding: 0.6rem 1rem; }
+	}
+
+	.workspace-arch-wrapper {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		overflow-y: auto;
+		background: #ffffff;
+		padding: 1rem;
+		gap: 0.75rem;
+	}
+	.arch-top-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding-bottom: 0.5rem;
+		border-bottom: 1px solid var(--border);
+	}
+	.arch-badge {
+		font-size: 0.72rem;
+		font-weight: 800;
+		color: #1e3a5f;
+		letter-spacing: 0.05em;
+	}
+	.btn-open-whiteboard {
+		font-size: 0.78rem;
+		font-weight: 600;
+		color: #1e3a5f;
+		text-decoration: none;
+		padding: 0.25rem 0.55rem;
+		border: 1px solid var(--border);
+		border-radius: 4px;
+		background: var(--surface);
+	}
+	.btn-open-whiteboard:hover {
+		background: var(--hover);
 	}
 </style>
