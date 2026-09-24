@@ -1,30 +1,34 @@
 <script lang="ts">
   const stats = [
-    { value: '99+', label: 'Fitur' },
-    { value: '21', label: 'Modul AI' },
-    { value: '184', label: 'Test Pass' },
-    { value: '100%', label: 'Open Source' },
+    { value: '203+', label: 'Verified Tests' },
+    { value: '21', label: 'Modul AI Course' },
+    { value: '100%', label: 'Hands-on Browser' },
+    { value: 'Edge', label: 'Cloudflare D1 & R2' },
   ];
 
   const features = [
-    { emoji: '📚', title: 'AI Course', desc: '21 modul interaktif' },
-    { emoji: '📊', title: 'Analytics', desc: 'Dashboard real-time' },
-    { emoji: '🏆', title: 'Certificate', desc: 'Sertifikat otomatis' },
-    { emoji: '💬', title: 'Chat', desc: 'Komunikasi 1-on-1' },
-    { emoji: '📅', title: 'Attendance', desc: 'Tracking kehadiran' },
-    { emoji: '🎯', title: 'Assessment', desc: 'Ujian & nilai' },
+    { emoji: '🚀', title: 'NextWork Labs', desc: 'Lab runner interaktif dengan in-browser bash terminal simulator dan verifikasi step otomatis.' },
+    { emoji: '🤖', title: 'AI Step Copilot', desc: 'Asisten AI Socratic terintegrasi untuk bimbingan coding tanpa halusinasi pada setiap step.' },
+    { emoji: '📐', title: 'Architecture Visualizer', desc: 'Diagram arsitektur sistem interaktif dengan inspeksi spesifikasi teknis dan data flow.' },
+    { emoji: '🏆', title: 'Proof of Work & Resume', desc: 'Dokumen bukti karya terverifikasi, ATS-friendly dev resume, dan 1-klik share LinkedIn.' },
+    { emoji: '📜', title: 'Track Specialization Certs', desc: 'Sertifikasi keahlian jalur belajar resmi dengan hash verifikasi kriptografis unik.' },
+    { emoji: '🏛️', title: 'Builders Hall of Fame', desc: 'Leaderboard kompetitif real-time dengan leveling XP, streak harian, dan gelar rekayasa.' },
   ];
 </script>
 
 <svelte:head>
-  <title>RPL AI LMS — Platform Pembelajaran AI</title>
-  <meta name="description" content="Platform pembelajaran modern untuk sekolah dan bimbel. Belajar coding, AI, dan software engineering." />
+  <title>RPL AI LMS — NextWork Engineering Ecosystem</title>
+  <meta name="description" content="Platform pembelajaran software engineering dan AI modern: hands-on interactive labs, AI Copilot, in-browser terminal, verified proof of work portfolio." />
 </svelte:head>
 
 <section class="hero">
-  <h1>RPL AI LMS</h1>
-  <p class="hero-subtitle">Platform pembelajaran modern untuk sekolah dan bimbel</p>
-  <a href="/ai-course" class="cta-button">Mulai Belajar →</a>
+  <div class="hero-badge">⚡ NextWork Engineering Ecosystem</div>
+  <h1>Belajar Rekayasa Perangkat Lunak & AI Secara Nyata</h1>
+  <p class="hero-subtitle">Bukan sekadar nonton video. Bangun arsitektur cloud, jalankan perintah terminal di browser, verifikasi kode dengan AI Copilot, dan terbitkan Proof of Work terverifikasi untuk portofolio Anda.</p>
+  <div class="hero-actions">
+    <a href="/projects" class="cta-button primary-cta">Mulai Hands-on Lab →</a>
+    <a href="/portfolio" class="cta-button secondary-cta">Lihat Showcase Builder</a>
+  </div>
 </section>
 
 <section class="stats-row">
@@ -37,7 +41,7 @@
 </section>
 
 <section class="features-section">
-  <h2>Fitur Utama</h2>
+  <h2>Ekosistem Rekayasa Terintegrasi</h2>
   <div class="features-grid">
     {#each features as feature}
       <div class="feature-card">
@@ -50,8 +54,11 @@
 </section>
 
 <section class="cta-section">
-  <h2>Siap mulai?</h2>
-  <a href="/login" class="cta-button">Masuk Sekarang →</a>
+  <h2>Siap membangun portofolio engineering Anda?</h2>
+  <div class="hero-actions">
+    <a href="/register" class="cta-button primary-cta">Daftar Akun Gratis →</a>
+    <a href="/ai-course" class="cta-button secondary-cta">Baca 21 Modul AI</a>
+  </div>
 </section>
 
 <style>
@@ -88,14 +95,51 @@
     font-weight: 600;
     color: white;
     background: var(--accent);
-    padding: 14px 32px;
-    border-radius: 8px;
+    padding: 12px 26px;
+    border-radius: 6px;
     text-decoration: none;
-    transition: opacity 0.15s ease;
+    transition: all 0.15s ease;
   }
 
-  .cta-button:hover {
-    opacity: 0.85;
+  .hero-badge {
+    display: inline-block;
+    padding: 4px 14px;
+    background: #f8f6f1;
+    border: 1px solid #ded8cc;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 20px;
+    letter-spacing: 0.02em;
+  }
+
+  .hero-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .primary-cta {
+    background: var(--accent);
+    color: white;
+    border: 1px solid var(--accent);
+  }
+
+  .primary-cta:hover {
+    opacity: 0.9;
+  }
+
+  .secondary-cta {
+    background: #f8f6f1;
+    color: var(--accent);
+    border: 1px solid #ded8cc;
+  }
+
+  .secondary-cta:hover {
+    background: #f0ece3;
   }
 
   /* ── Stats Row ── */

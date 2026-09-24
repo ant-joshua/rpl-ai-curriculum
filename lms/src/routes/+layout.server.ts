@@ -36,6 +36,9 @@ const PUBLIC_PREFIXES = [
 	'/badges',
 	'/leaderboard',
 	'/explore',
+	'/projects',
+	'/portfolio',
+	'/create',
 	'/t/'
 ];
 

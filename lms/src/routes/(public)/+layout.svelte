@@ -23,10 +23,10 @@
 			<span class="hamburger-line"></span>
 		</Button>
 		<nav class="topbar-nav" aria-label="Main navigation">
+			<a href="/projects">Labs & Tracks</a>
+			<a href="/ai-course">AI Course</a>
 			<a href="/catalog">Modul</a>
-			<a href="/path">Path</a>
-			<a href="/ai">AI Tutor</a>
-			<a href="/feed">Blog</a>
+			<a href="/portfolio">Showcase</a>
 		</nav>
 		<div class="topbar-actions">
 			<a href="/login" class="login-link">Login</a>
@@ -37,10 +37,10 @@
 	{#if mobileNavOpen}
 		<div class="mobile-nav-overlay" onclick={() => mobileNavOpen = false}></div>
 		<div class="mobile-nav-panel">
-			<a href="/catalog" onclick={() => mobileNavOpen = false}>📚 Modul</a>
-			<a href="/path" onclick={() => mobileNavOpen = false}>🗺️ Path</a>
-			<a href="/ai" onclick={() => mobileNavOpen = false}>🤖 AI Tutor</a>
-			<a href="/feed" onclick={() => mobileNavOpen = false}>📝 Blog</a>
+			<a href="/projects" onclick={() => mobileNavOpen = false}>🚀 NextWork Labs</a>
+			<a href="/ai-course" onclick={() => mobileNavOpen = false}>🤖 AI Course (21 Modul)</a>
+			<a href="/catalog" onclick={() => mobileNavOpen = false}>📚 Katalog Modul</a>
+			<a href="/portfolio" onclick={() => mobileNavOpen = false}>🏆 Showcase & Hub</a>
 			<hr class="mobile-nav-divider" />
 			<a href="/login" class="mobile-nav-login" onclick={() => mobileNavOpen = false}>Login</a>
 			<a href="/register" class="mobile-nav-cta" onclick={() => mobileNavOpen = false}>Daftar Gratis</a>

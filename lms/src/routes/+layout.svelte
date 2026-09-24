@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { fly, fade } from 'svelte/transition';
+	import { fly, fade, slide } from 'svelte/transition';
 	import { user } from '$lib/stores/user.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { themeStore } from '$lib/stores/theme.svelte';
@@ -41,63 +41,43 @@
 	const roleLabel = $derived(auth.authUser?.role || '');
 	// For parent role, only show a minimal parent-focused nav.
 	const parentNav = $derived(roleLabel === 'parent');
-	const navSections = $derived.by(() => {
+	const primaryNav = $derived.by(() => {
 		if (parentNav) {
 			return [
-				{
-					name: 'Portal',
-					links: [
-						{ href: '/parent', icon: 'users', label: 'Portal Orang Tua' },
-						{ href: '/my/profile', icon: 'user', label: t('nav.profile') },
-						{ href: '/my/settings', icon: 'settings', label: t('nav.settings') },
-					]
-				},
+				{ href: '/parent', icon: 'users', label: 'Portal Orang Tua' },
+				{ href: '/my/profile', icon: 'user', label: t('nav.profile') },
+				{ href: '/my/settings', icon: 'settings', label: t('nav.settings') },
 			];
 		}
 		return [
-			{
-				name: 'utama',
-				links: [
-					{ href: '/', icon: 'home', label: t('nav.dashboard') },
-					{ href: '/my/courses', icon: 'book', label: t('nav.courses') },
-					{ href: '/planner', icon: 'calendar', label: t('nav.calendar') },
-					{ href: '/announcements', icon: 'message-square', label: t('nav.messages') },
-				]
-			},
-			{
-				name: 'belajar',
-				links: [
-					{ href: '/explore', icon: 'compass', label: 'Explore & Feed' },
-					{ href: '/catalog', icon: 'book', label: t('nav.catalog') },
-					{ href: '/ai-course', icon: 'graduation-cap', label: 'AI Course' },
-					{ href: '/path', icon: 'map-pin', label: t('nav.paths') },
-					{ href: '/progress', icon: 'trending-up', label: t('nav.progress') },
-				]
-			},
-			{
-				name: 'tools',
-				links: [
-					{ href: '/projects', icon: 'rocket', label: 'NextWork Labs' },
-					{ href: '/create', icon: 'sparkles', label: 'AI Project Builder' },
-					{ href: '/tutor', icon: 'robot', label: t('nav.tutor') },
-					{ href: '/aiedu', icon: 'sparkles', label: 'AIEdu' },
-					{ href: '/flashcards', icon: 'layers', label: t('nav.flashcards') },
-					{ href: '/exercises', icon: 'dumbbell', label: t('nav.exercises') },
-					{ href: '/groups', icon: 'users', label: t('nav.groups') },
-				]
-			},
-			{
-				name: 'akun',
-				links: [
-					{ href: '/my/profile', icon: 'user', label: t('nav.profile') },
-					{ href: '/my/messages', icon: 'message-square', label: t('nav.messages') },
-					{ href: '/my/grades', icon: 'file-text', label: t('nav.grades') },
-					{ href: '/my/certificates', icon: 'award', label: t('nav.certificate') },
-					{ href: '/my/export', icon: 'download', label: t('nav.export') },
-					{ href: '/my/settings', icon: 'settings', label: t('nav.settings') },
-				]
-			},
+			{ href: auth.isLoggedIn || user.isLoggedIn ? '/dashboard' : '/', icon: 'home', label: 'Dashboard' },
+			{ href: '/projects', icon: 'rocket', label: 'Labs & Tracks' },
+			{ href: '/catalog', icon: 'book', label: 'Courses' },
+			{ href: '/portfolio', icon: 'award', label: 'Showcase Hub' },
+			{ href: '/my/profile', icon: 'user', label: 'My Space' },
 		];
+	});
+
+	const secondaryTools = [
+		{ href: '/create', icon: 'sparkles', label: 'AI Lab Builder' },
+		{ href: '/ai-course', icon: 'graduation-cap', label: 'AI Course (21 Modul)' },
+		{ href: '/tutor', icon: 'robot', label: 'AI Tutor Socratic' },
+		{ href: '/aiedu', icon: 'sparkles', label: 'AIEdu Studio' },
+		{ href: '/exercises', icon: 'dumbbell', label: 'Latihan Soal & Kuis' },
+		{ href: '/flashcards', icon: 'layers', label: 'Spaced Flashcards' },
+		{ href: '/planner', icon: 'calendar', label: 'Study Planner' },
+		{ href: '/my/messages', icon: 'message-square', label: 'Messages & Chat' },
+		{ href: '/my/certificates', icon: 'award', label: 'Sertifikat & Badges' },
+		{ href: '/my/settings', icon: 'settings', label: 'Pengaturan Akun' },
+	];
+
+	let showTools = $state(false);
+
+	$effect(() => {
+		if (!browser) return;
+		if (secondaryTools.some((t) => $page.url.pathname.startsWith(t.href))) {
+			showTools = true;
+		}
 	});
 
 	let { children } = $props();
@@ -391,30 +371,62 @@
 			</div>
 		</div>
 
-		<!-- Navigation sections -->
+		<!-- Navigation: Max 5 Core Items -->
 		<nav class="sidebar-nav">
-			{#each navSections as section}
-				<div class="nav-section">
-					<span class="nav-section-label">{section.name}</span>
-					{#each section.links as link}
-						<a
-							href={link.href}
-							onclick={closeSidebar}
-							class="nav-item"
-							class:active={isActive(link.href)}
-						>
-							<Icon name={link.icon} size={18} />
-							<span class="nav-item-label">{link.label}</span>
-							{#if link.href === '/my/messages' && dmUnread > 0}
-								<span class="nav-badge dm-badge">{dmUnread}</span>
-							{/if}
-							{#if isActive(link.href)}
-								<span class="nav-active-indicator"></span>
-							{/if}
-						</a>
-					{/each}
+			<div class="nav-section">
+				<span class="nav-section-label">Navigasi Utama</span>
+				{#each primaryNav as link}
+					<a
+						href={link.href}
+						onclick={closeSidebar}
+						class="nav-item"
+						class:active={isActive(link.href)}
+					>
+						<Icon name={link.icon} size={18} />
+						<span class="nav-item-label">{link.label}</span>
+						{#if link.href === '/my/profile' && dmUnread > 0}
+							<span class="nav-badge dm-badge">{dmUnread}</span>
+						{/if}
+						{#if isActive(link.href)}
+							<span class="nav-active-indicator"></span>
+						{/if}
+					</a>
+				{/each}
+			</div>
+
+			{#if !parentNav}
+				<!-- Collapsible Secondary Tools -->
+				<div class="nav-section tools-section">
+					<button
+						type="button"
+						class="tools-header-toggle"
+						onclick={() => (showTools = !showTools)}
+						aria-expanded={showTools}
+					>
+						<span class="nav-section-label">Tools & Apps</span>
+						<span class="tools-toggle-icon">{showTools ? '▾' : '▸'}</span>
+					</button>
+
+					{#if showTools}
+						<div class="tools-list" transition:slide={{ duration: 150 }}>
+							{#each secondaryTools as tool}
+								<a
+									href={tool.href}
+									onclick={closeSidebar}
+									class="nav-item tool-item"
+									class:active={isActive(tool.href)}
+								>
+									<Icon name={tool.icon} size={16} />
+									<span class="nav-item-label">{tool.label}</span>
+									{#if tool.href === '/my/messages' && dmUnread > 0}
+										<span class="nav-badge dm-badge">{dmUnread}</span>
+									{/if}
+								</a>
+							{/each}
+						</div>
+					{/if}
 				</div>
-			{/each}
+			{/if}
 		</nav>
 
 		<!-- Footer -->
@@ -515,6 +527,27 @@
 		{/key}
 	</main>
 </div>
+
+{#if !isMinimalRoute}
+	<!-- Mobile Bottom Navigation Bar (5 core tabs) -->
+	<nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+		{#each primaryNav as link}
+			<a
+				href={link.href}
+				class="mobile-bottom-item"
+				class:active={isActive(link.href)}
+			>
+				<div class="mobile-bottom-icon-wrap">
+					<Icon name={link.icon} size={20} />
+					{#if link.href === '/my/profile' && dmUnread > 0}
+						<span class="mobile-badge-dot"></span>
+					{/if}
+				</div>
+				<span class="mobile-bottom-label">{link.label.split(' ')[0]}</span>
+			</a>
+		{/each}
+	</nav>
+{/if}
 {:else}
 	{@render children()}
 {/if}

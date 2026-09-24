@@ -176,6 +176,12 @@
 		<div class="nav-status">
 			<span class="badge diff-{project.difficulty}">{project.difficulty}</span>
 			<span class="badge time-badge">⏱ {project.timeEstimate}</span>
+			<a href="/projects/{project.slug}/defense" class="btn-defense-link" title="Test architecture defense against AI board">
+				🛡️ Defend Architecture
+			</a>
+			<a href="/projects/{project.slug}/fork" class="btn-fork-link" title="Fork and remix tech stack with AI">
+				🔀 Fork & Remix
+			</a>
 			{#if isCompleted}
 				<a href="/portfolio/{username}/docs/{project.slug}" class="btn-view-proof">
 					📜 View Verified Proof
@@ -597,6 +603,40 @@
 		padding: 0.35rem 0.75rem;
 		border-radius: 4px;
 		text-decoration: none;
+	}
+
+	.btn-defense-link {
+		background: #f8f6f1;
+		color: #1e3a5f;
+		border: 1px solid #ded8cc;
+		font-size: 0.8rem;
+		font-weight: 600;
+		padding: 0.35rem 0.75rem;
+		border-radius: 4px;
+		text-decoration: none;
+		transition: background 0.15s;
+	}
+
+	.btn-defense-link:hover {
+		background: #e9f0f8;
+		border-color: #1e3a5f;
+	}
+
+	.btn-fork-link {
+		background: #f8f6f1;
+		color: #4a5568;
+		border: 1px solid #ded8cc;
+		font-size: 0.8rem;
+		font-weight: 600;
+		padding: 0.35rem 0.75rem;
+		border-radius: 4px;
+		text-decoration: none;
+		transition: background 0.15s;
+	}
+
+	.btn-fork-link:hover {
+		background: #f1eee7;
+		color: #1a202c;
 	}
 
 	/* Project Overview Panel */
