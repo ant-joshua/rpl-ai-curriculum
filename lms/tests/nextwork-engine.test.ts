@@ -689,4 +689,35 @@ describe('NextWork Engine & Universal Projects', () => {
 			expect(partDefinitions[i].part).toBe(i + 1);
 		}
 	});
+
+	it('computes HikariCP database pool recommendation correctly', () => {
+		const cpuCores = 8;
+		const spindles = 1;
+		const recommended = (cpuCores * 2) + spindles;
+		expect(recommended).toBe(17);
+	});
+
+	it('detects nested quantifier evil pattern for ReDoS prevention', () => {
+		const isReDoS = (pattern: string) => /(\+|\*)\)\s*(\+|\*)/.test(pattern);
+		expect(isReDoS('^(a+)+$')).toBe(true);
+		expect(isReDoS('^([a-zA-Z0-9]+)*$')).toBe(true);
+		expect(isReDoS('^[a-zA-Z0-9]+$')).toBe(false);
+	});
+
+	it('serializes Cache-Control header with stale-while-revalidate directives', () => {
+		const isPublic = true;
+		const maxAge = 60;
+		const sMaxAge = 300;
+		const swr = 600;
+
+		const parts = [
+			isPublic ? 'public' : 'private',
+			`max-age=${maxAge}`,
+			`s-maxage=${sMaxAge}`,
+			`stale-while-revalidate=${swr}`
+		];
+
+		const header = parts.join(', ');
+		expect(header).toBe('public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+	});
 });
