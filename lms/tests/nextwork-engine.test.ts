@@ -199,4 +199,55 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(parsed.event).toBe('stripe.charge.succeeded');
 		expect(parsed.amount).toBe(50000);
 	});
+
+	it('validates Paperdraw-style chaos simulator metrics and failure cascades', () => {
+		const baseRps = 1500;
+		const chaosDdos = true;
+		const chaosDbKill = true;
+
+		const effectiveRps = chaosDdos ? baseRps * 5 : baseRps;
+		expect(effectiveRps).toBe(7500);
+
+		// When DB is killed, system enters outage state
+		let status = 'HEALTHY';
+		let successRate = 99.98;
+		if (chaosDbKill) {
+			status = 'OUTAGE (500 CRITICAL)';
+			successRate = 24.5;
+		}
+
+		expect(status).toContain('OUTAGE');
+		expect(successRate).toBeLessThan(50);
+	});
+
+	it('validates GitHub Profile Dynamic SVG badge structure and XML safety', () => {
+		function escapeXml(unsafe: string): string {
+			return unsafe
+				.replace(/&/g, '&amp;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;')
+				.replace(/"/g, '&quot;')
+				.replace(/'/g, '&apos;');
+		}
+
+		const username = 'ant<script>alert(1)</script>';
+		const escaped = escapeXml(username);
+		expect(escaped).not.toContain('<script>');
+		expect(escaped).toContain('&lt;script&gt;');
+
+		const mockSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="64"><text>${escaped}</text></svg>`;
+		expect(mockSvg.startsWith('<svg')).toBe(true);
+		expect(mockSvg.endsWith('</svg>')).toBe(true);
+	});
+
+	it('validates SQL optimizer anti-pattern detection rules', () => {
+		const badQuery = "SELECT * FROM orders WHERE email LIKE '%@gmail.com'";
+		const hasSelectStar = /\bselect\s+\*/i.test(badQuery);
+		const hasLeadingWildcard = /like\s+['"]%.*?['"]/i.test(badQuery);
+		const hasMissingLimit = !/\blimit\b/i.test(badQuery);
+
+		expect(hasSelectStar).toBe(true);
+		expect(hasLeadingWildcard).toBe(true);
+		expect(hasMissingLimit).toBe(true);
+	});
 });

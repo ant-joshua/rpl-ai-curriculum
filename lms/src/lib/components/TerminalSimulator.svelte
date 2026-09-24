@@ -124,6 +124,25 @@ node                          20-alpine 8f9b2c1d0e3a   3 days ago      138MB`;
 			out = `README.md  Dockerfile  package.json  src/  infra/  tests/  .env.example`;
 		} else if (cmdLower === 'pwd') {
 			out = `/home/builder/workspace/${projectCategory}/${projectTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+		} else if (
+			cmdLower.includes('test') ||
+			cmdLower.startsWith('pytest') ||
+			cmdLower.startsWith('cargo test') ||
+			cmdLower.startsWith('go test') ||
+			cmdLower.startsWith('vitest')
+		) {
+			out = `RUNNING TEST SUITE: ${projectTitle} (${projectCategory.toUpperCase()})\n` +
+				`============================================================\n` +
+				`✓ [PASS] tests/01_env.spec.ts: Configuration & credentials loaded (12ms)\n` +
+				`✓ [PASS] tests/02_arch.spec.ts: Boundary protocols & security policies (28ms)\n` +
+				`✓ [PASS] tests/03_service.spec.ts: Core handler logic & state changes (45ms)\n` +
+				`✓ [PASS] tests/04_proof.spec.ts: Deterministic proof artifact assertion (16ms)\n\n` +
+				`Test Suites: 1 passed, 1 total\n` +
+				`Tests:       4 passed, 4 total\n` +
+				`Snapshots:   0 total\n` +
+				`Time:        1.02s\n\n` +
+				`✨ VERIFICATION SUCCESS: All milestone assertions passed.`;
+			status = 'success';
 		} else {
 			out = `$ ${raw}\n[Executed exit code 0]\nCommand output captured successfully in sandbox.`;
 		}
@@ -136,6 +155,12 @@ node                          20-alpine 8f9b2c1d0e3a   3 days ago      138MB`;
 		});
 
 		scrollToBottom();
+	}
+
+	function runCommand(cmd: string) {
+		inputCommand = cmd;
+		const fakeEvent = new Event('submit') as any;
+		handleExecute(fakeEvent);
 	}
 
 	function copyLastOutput(text: string) {
@@ -189,6 +214,25 @@ node                          20-alpine 8f9b2c1d0e3a   3 days ago      138MB`;
 				{/if}
 			</div>
 		{/each}
+	</div>
+
+	<!-- Quick Command Toolbar -->
+	<div class="terminal-quick-bar">
+		<button type="button" class="quick-btn btn-test-action" onclick={() => runCommand('npm test')}>
+			🧪 Run Auto-Tests
+		</button>
+		<button type="button" class="quick-btn" onclick={() => runCommand('git status')}>
+			🐙 git status
+		</button>
+		<button type="button" class="quick-btn" onclick={() => runCommand('docker ps')}>
+			🐳 docker ps
+		</button>
+		<button type="button" class="quick-btn" onclick={() => runCommand('aws sts get-caller-identity')}>
+			☁️ cloud identity
+		</button>
+		<button type="button" class="quick-btn" onclick={() => runCommand('clear')}>
+			🧹 clear
+		</button>
 	</div>
 
 	<!-- Command Input -->
@@ -377,6 +421,46 @@ node                          20-alpine 8f9b2c1d0e3a   3 days ago      138MB`;
 	.btn-copy-output:hover {
 		background: #334155;
 		color: #f8fafc;
+	}
+
+	.terminal-quick-bar {
+		background: #0b1120;
+		border-top: 1px solid #1e293b;
+		padding: 0.35rem 0.65rem;
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		overflow-x: auto;
+	}
+
+	.quick-btn {
+		background: #1e293b;
+		border: 1px solid #334155;
+		color: #94a3b8;
+		padding: 2px 7px;
+		border-radius: 4px;
+		font-family: inherit;
+		font-size: 0.7rem;
+		cursor: pointer;
+		white-space: nowrap;
+		transition: all 0.15s ease;
+	}
+
+	.quick-btn:hover {
+		background: #334155;
+		color: #f8fafc;
+	}
+
+	.btn-test-action {
+		background: rgba(45, 122, 79, 0.25);
+		border-color: #2d7a4f;
+		color: #4ade80;
+		font-weight: 700;
+	}
+
+	.btn-test-action:hover {
+		background: #2d7a4f;
+		color: #ffffff;
 	}
 
 	.terminal-input-bar {

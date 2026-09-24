@@ -16,6 +16,14 @@
 		navigator.clipboard.writeText(window.location.href);
 		toast.success('Tautan portfolio berhasil disalin ke clipboard!');
 	}
+
+	function copyBadgeSnippet() {
+		const origin = window.location.origin;
+		const userHandle = portfolio?.user?.username || 'builder';
+		const md = `[![NextWork Verified](${origin}/api/portfolio/${userHandle}/badge.svg)](${origin}/portfolio/${userHandle})`;
+		navigator.clipboard.writeText(md);
+		toast.success('Badge Markdown disalin! Tempelkan ke README GitHub Anda.');
+	}
 </script>
 
 <svelte:head>
@@ -51,6 +59,9 @@
 			</div>
 			<button class="btn-share" onclick={copyProfileLink}>
 				🔗 Share Portfolio
+			</button>
+			<button class="btn-badge" onclick={copyBadgeSnippet} title="Salin kode Markdown badge untuk README GitHub Anda">
+				🛡️ GitHub Badge
 			</button>
 			<a href="/portfolio/{portfolio?.user?.username}/resume" class="btn-resume">
 				📄 Dev Resume
@@ -248,6 +259,22 @@
 
 	.btn-share:hover {
 		background: #152942;
+	}
+
+	.btn-badge {
+		background: #ffffff;
+		color: #2d7a4f;
+		border: 1px solid #2d7a4f;
+		padding: 0.7rem 1.1rem;
+		border-radius: 6px;
+		font-size: 0.88rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+
+	.btn-badge:hover {
+		background: #f0fdf4;
 	}
 
 	.btn-resume {
