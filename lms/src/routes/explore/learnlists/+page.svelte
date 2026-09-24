@@ -117,6 +117,9 @@
 				Showing <strong>{data.learnlists.length}</strong> LearnLists
 			</div>
 			<div class="links-quick">
+				<a href="/explore/learnlists/create" class="btn-create-track">
+					✨ Create Track with AI / Curate ➔
+				</a>
 				<a href="/projects" class="quick-link">📁 Browse Raw Projects</a>
 				<a href="/portfolio" class="quick-link">🏆 Hall of Fame</a>
 			</div>
@@ -372,7 +375,21 @@
 
 	.links-quick {
 		display: flex;
+		align-items: center;
 		gap: 1rem;
+	}
+
+	.btn-create-track {
+		font-size: 0.8125rem;
+		font-weight: 700;
+		background: #1e3a5f;
+		color: #ffffff;
+		padding: 0.35rem 0.75rem;
+		border: 1px solid #0f172a;
+		text-decoration: none;
+	}
+	.btn-create-track:hover {
+		background: #152943;
 	}
 
 	.quick-link {

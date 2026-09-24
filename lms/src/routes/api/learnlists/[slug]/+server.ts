@@ -107,6 +107,52 @@ export async function GET({
 		// 6. Structure projects into Parts
 		const parts = buildLearnlistParts(track.slug, enrichedProjects);
 
+		// 7. Fetch community proof of work submissions for projects in this track
+		let submissions: any[] = [];
+		if (projectSlugs.length > 0) {
+			const placeholders = projectSlugs.map(() => '?').join(',');
+			const { results: rawDocs } = await db
+				.prepare(`
+					SELECT 
+						pd.id, pd.project_slug, pd.title, pd.category, pd.evidence_urls, 
+						pd.architecture_summary, pd.skills_gained, pd.reflection, pd.views_count, pd.created_at,
+						u.id as user_id, u.display_name as user_name, u.username as user_username, u.avatar_url as user_avatar, u.role as user_role
+					FROM portfolio_documents pd
+					LEFT JOIN users u ON u.id = pd.user_id
+					WHERE pd.is_public = 1 AND pd.project_slug IN (${placeholders})
+					ORDER BY pd.created_at DESC
+					LIMIT 30
+				`)
+				.bind(...projectSlugs)
+				.all<any>();
+
+			submissions = (rawDocs || []).map((d: any) => {
+				let evidence: any[] = [];
+				let skills: string[] = [];
+				try { evidence = JSON.parse(d.evidence_urls || '[]'); } catch {}
+				try { skills = JSON.parse(d.skills_gained || '[]'); } catch {}
+				return {
+					id: d.id,
+					projectSlug: d.project_slug,
+					title: d.title,
+					category: d.category,
+					author: {
+						id: d.user_id,
+						name: d.user_name || d.user_username || 'Anonymous Builder',
+						username: d.user_username || 'builder',
+						avatar: d.user_avatar || null,
+						role: d.user_role || 'student',
+					},
+					evidence,
+					architectureSummary: d.architecture_summary || '',
+					skillsGained: skills,
+					reflection: d.reflection || '',
+					viewsCount: d.views_count || 0,
+					createdAt: d.created_at,
+				};
+			});
+		}
+
 		const completedCount = projectSlugs.filter((s) => completedMap.has(s)).length;
 		const progressPercent = projectSlugs.length > 0 ? Math.round((completedCount / projectSlugs.length) * 100) : 0;
 		const isFullyCompleted = projectSlugs.length > 0 && completedCount === projectSlugs.length;
@@ -123,11 +169,14 @@ export async function GET({
 				level: track.level,
 				estimatedHours: track.estimated_hours || 10,
 				isFeatured: Boolean(track.is_featured),
+				userId: track.user_id || null,
+				forkedFrom: track.forked_from || null,
 				totalProjects: projectSlugs.length,
 				completedProjects: completedCount,
 				progressPercent,
 				isFullyCompleted,
 				isBookmarked: Boolean(bookmark),
+				submissions,
 				enrollment: enrollment
 					? {
 							id: enrollment.id,
@@ -290,6 +339,49 @@ export async function POST({
 			return jsonResponse({
 				success: true,
 				data: { certificateId: certId, trackTitle: track.title, awardedXp: 250 },
+			});
+		}
+
+		if (action === 'fork') {
+			const forkedSlug = `${track.slug}-fork-${Math.random().toString(36).substring(2, 7)}`;
+			const forkedId = `ll-custom-${Date.now().toString(36)}`;
+			const customTitle = body.title || `${track.title} (Fork)`;
+			const customDesc = body.description || track.description;
+
+			await db
+				.prepare(`
+					INSERT INTO learnlists (id, slug, title, description, category, icon, level, project_slugs, estimated_hours, is_featured, user_id, forked_from, parts_json)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+				`)
+				.bind(
+					forkedId,
+					forkedSlug,
+					customTitle,
+					customDesc,
+					track.category,
+					track.icon,
+					track.level,
+					track.project_slugs,
+					track.estimated_hours,
+					user.userId,
+					track.slug,
+					track.parts_json || '[]'
+				)
+				.run();
+
+			// Auto enroll user in the new forked roadmap
+			await db
+				.prepare(`
+					INSERT OR IGNORE INTO learnlist_enrollments (id, user_id, learnlist_id, status, completed_projects, progress_percent)
+					VALUES (?, ?, ?, 'in_progress', '[]', 0)
+				`)
+				.bind(`enr-fork-${Date.now().toString(36)}`, user.userId, forkedId)
+				.run();
+
+			return jsonResponse({
+				success: true,
+				forkedSlug,
+				message: `Track berhasil di-fork! Mengalihkan ke roadmap kustom...`,
 			});
 		}
 

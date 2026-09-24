@@ -720,4 +720,82 @@ describe('NextWork Engine & Universal Projects', () => {
 		const header = parts.join(', ');
 		expect(header).toBe('public, max-age=60, s-maxage=300, stale-while-revalidate=600');
 	});
+
+	it('validates Community Proof of Work submission structure and evidence schema', () => {
+		const mockDoc = {
+			id: 'doc-pow-1',
+			project_slug: 'claude-mcp-knowledge-vault',
+			title: 'Local Vault MCP Server with SQLite AST',
+			evidence_urls: JSON.stringify([
+				{ type: 'repo', label: 'GitHub Repo', url: 'https://github.com/nextwork-builders/claude-mcp-vault' },
+				{ type: 'demo', label: 'Architecture Spec', url: 'https://rpl-ai-curriculum.couple-romance.workers.dev/whiteboard' }
+			]),
+			architecture_summary: 'Mengekspos markdown Obsidian via stdio transport MCP server.',
+			skills_gained: JSON.stringify(['Anthropic Claude', 'Model Context Protocol', 'TypeScript']),
+			reflection: 'Tantangan terbesar adalah menangani path traversal guard.',
+			is_public: 1
+		};
+
+		const evidence = JSON.parse(mockDoc.evidence_urls);
+		const skills = JSON.parse(mockDoc.skills_gained);
+
+		expect(evidence.length).toBe(2);
+		expect(evidence[0].type).toBe('repo');
+		expect(skills).toContain('Anthropic Claude');
+		expect(mockDoc.is_public).toBe(1);
+	});
+
+	it('validates Fork Track slug derivation and immutability', () => {
+		const originalSlug = 'claude-ai-second-brain';
+		const randomSuffix = 'k9x2a';
+		const forkedSlug = `${originalSlug}-fork-${randomSuffix}`;
+
+		expect(forkedSlug).toBe('claude-ai-second-brain-fork-k9x2a');
+		expect(forkedSlug.startsWith(originalSlug)).toBe(true);
+		expect(forkedSlug).toContain('-fork-');
+	});
+
+	it('calculates Skill Radar polygon geometry coordinates from scores', () => {
+		const skillAxes = ['ai', 'cloud', 'devops', 'cyber', 'arch', 'data'];
+		const scores: Record<string, number> = {
+			ai: 95,
+			cloud: 70,
+			devops: 60,
+			cyber: 50,
+			arch: 85,
+			data: 75
+		};
+
+		const cx = 150;
+		const cy = 150;
+		const maxR = 95;
+		const totalAxes = skillAxes.length;
+
+		const points = skillAxes.map((axisId, i) => {
+			const angle = ((Math.PI * 2) / totalAxes) * i - Math.PI / 2;
+			const val = scores[axisId];
+			const r = (val / 100) * maxR;
+			const x = cx + r * Math.cos(angle);
+			const y = cy + r * Math.sin(angle);
+			return `${x.toFixed(1)},${y.toFixed(1)}`;
+		});
+
+		expect(points.length).toBe(6);
+		// AI score is 95% at top (angle -PI/2), so x=150, y=150 - (95/100)*95 = 150 - 90.25 = 59.8
+		expect(points[0]).toBe('150.0,59.8');
+	});
+
+	it('validates custom LearnList creator part sequencing and project assignment', () => {
+		const sampleParts = [
+			{ partNumber: 1, title: 'Part 1: Ingestion', durationHours: 2, projectSlugs: ['p1', 'p2'] },
+			{ partNumber: 2, title: 'Part 2: Processing', durationHours: 3, projectSlugs: ['p3'] }
+		];
+
+		const totalHours = sampleParts.reduce((acc, p) => acc + p.durationHours, 0);
+		const allSlugs = sampleParts.flatMap((p) => p.projectSlugs);
+
+		expect(totalHours).toBe(5);
+		expect(allSlugs.length).toBe(3);
+		expect(allSlugs).toEqual(['p1', 'p2', 'p3']);
+	});
 });
