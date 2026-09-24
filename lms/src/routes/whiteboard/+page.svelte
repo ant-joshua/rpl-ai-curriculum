@@ -15,6 +15,13 @@
 		height: number;
 		isDown?: boolean;
 		rps?: number;
+		specs?: {
+			cpu?: string;
+			ram?: string;
+			engine?: string;
+			ttl?: string;
+			notes?: string;
+		};
 	}
 
 	interface ArchEdge {
@@ -26,11 +33,11 @@
 	}
 
 	// Types for Whiteboard Drawing (Excalidraw / tldraw mode)
-	type DrawTool = 'select' | 'pan' | 'pen' | 'rect' | 'ellipse' | 'arrow' | 'text' | 'eraser';
+	type DrawTool = 'select' | 'pan' | 'pen' | 'rect' | 'ellipse' | 'arrow' | 'text' | 'sticky' | 'eraser';
 
 	interface DrawElement {
 		id: string;
-		tool: 'pen' | 'rect' | 'ellipse' | 'arrow' | 'text';
+		tool: 'pen' | 'rect' | 'ellipse' | 'arrow' | 'text' | 'sticky';
 		points?: { x: number; y: number }[]; // For freehand pen
 		x: number;
 		y: number;
@@ -59,11 +66,14 @@
 	let panStartX = $state(0);
 	let panStartY = $state(0);
 	let isSpacePressed = $state(false);
+	let windowWidth = $state(1200);
+	let windowHeight = $state(800);
 
 	// Whiteboard Drawing State
 	let currentTool = $state<DrawTool>('select');
 	let strokeColor = $state('#1e3a5f');
 	let strokeWidth = $state(2);
+	let stickyColor = $state('#fef08a'); // Default pastel yellow
 	let elements = $state<DrawElement[]>([]);
 	let history = $state<DrawElement[][]>([]);
 	let historyStep = $state(-1);
@@ -72,11 +82,61 @@
 
 	// Architecture Simulator State (Paperdraw)
 	let nodes = $state<ArchNode[]>([
-		{ id: 'gw-1', label: 'Cloudflare Edge / Anycast', type: 'gateway', provider: 'Cloudflare', x: 80, y: 180, width: 220, height: 84 },
-		{ id: 'app-1', label: 'Core API Worker Runtime', type: 'compute', provider: 'Cloudflare Workers', x: 380, y: 180, width: 220, height: 84 },
-		{ id: 'db-1', label: 'D1 Distributed SQLite', type: 'database', provider: 'Cloudflare D1', x: 680, y: 100, width: 220, height: 84 },
-		{ id: 'cache-1', label: 'KV In-Memory Cache', type: 'database', provider: 'Workers KV', x: 680, y: 260, width: 220, height: 84 },
-		{ id: 'queue-1', label: 'Async Event Queue', type: 'queue', provider: 'Cloudflare Queues', x: 380, y: 340, width: 220, height: 84 },
+		{
+			id: 'gw-1',
+			label: 'Cloudflare Edge / Anycast',
+			type: 'gateway',
+			provider: 'Cloudflare',
+			x: 80,
+			y: 180,
+			width: 220,
+			height: 84,
+			specs: { cpu: 'Global Edge Anycast', ram: 'Unmetered', engine: 'TLS 1.3 / HTTP3' }
+		},
+		{
+			id: 'app-1',
+			label: 'Core API Worker Runtime',
+			type: 'compute',
+			provider: 'Cloudflare Workers',
+			x: 380,
+			y: 180,
+			width: 220,
+			height: 84,
+			specs: { cpu: 'V8 Isolate', ram: '128 MB', engine: 'TypeScript / Rust WASM' }
+		},
+		{
+			id: 'db-1',
+			label: 'D1 Distributed SQLite',
+			type: 'database',
+			provider: 'Cloudflare D1',
+			x: 680,
+			y: 100,
+			width: 220,
+			height: 84,
+			specs: { engine: 'D1 SQLite Read-Replication', notes: 'Automated 6h backup' }
+		},
+		{
+			id: 'cache-1',
+			label: 'KV In-Memory Cache',
+			type: 'database',
+			provider: 'Workers KV',
+			x: 680,
+			y: 260,
+			width: 220,
+			height: 84,
+			specs: { engine: 'Key-Value In-Memory', ttl: '300s' }
+		},
+		{
+			id: 'queue-1',
+			label: 'Async Event Queue',
+			type: 'queue',
+			provider: 'Cloudflare Queues',
+			x: 380,
+			y: 340,
+			width: 220,
+			height: 84,
+			specs: { engine: 'At-least-once queue', notes: 'Batch size: 100' }
+		},
 	]);
 
 	let edges = $state<ArchEdge[]>([
@@ -92,6 +152,10 @@
 	let dragNodeId = $state<string | null>(null);
 	let dragOffset = $state({ x: 0, y: 0 });
 
+	// Selected Node for Inspector Panel
+	let selectedNode = $derived(nodes.find((n) => n.id === selectedNodeId) || null);
+	let showNodeInspector = $state(false);
+
 	// Paperdraw Live Traffic & Chaos Simulation Engine
 	let isSimulating = $state(true);
 	let trafficRps = $state(1500);
@@ -100,8 +164,24 @@
 	let chaosDdosFlood = $state(false);
 	let packetAnimClock = $state(0);
 
-	// Animation tick for traffic packets
+	// AI Architecture Copilot State
+	let showAiModal = $state(false);
+	let aiPrompt = $state('');
+	let isGeneratingAi = $state(false);
+
+	// Export / Import File Reference
+	let fileInputRef: HTMLInputElement | undefined = $state();
+
+	// Animation tick for traffic packets & window resize tracking
 	onMount(() => {
+		windowWidth = window.innerWidth;
+		windowHeight = window.innerHeight;
+		const handleResize = () => {
+			windowWidth = window.innerWidth;
+			windowHeight = window.innerHeight;
+		};
+		window.addEventListener('resize', handleResize);
+
 		// Load from localStorage if available
 		try {
 			const saved = localStorage.getItem('nextwork_whiteboard_state');
@@ -128,7 +208,36 @@
 		};
 		frameId = requestAnimationFrame(loop);
 
-		return () => cancelAnimationFrame(frameId);
+		// Keyboard event listeners (Space to pan, Delete to remove, Esc to deselect)
+		const handleKeyDown = (e: KeyboardEvent) => {
+			if (e.code === 'Space' && !e.repeat && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+				isSpacePressed = true;
+			}
+			if ((e.key === 'Delete' || e.key === 'Backspace') && selectedNodeId && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+				removeNode(selectedNodeId);
+			}
+			if (e.key === 'Escape') {
+				selectedNodeId = null;
+				connectSourceId = null;
+				showNodeInspector = false;
+				showAiModal = false;
+			}
+		};
+		const handleKeyUp = (e: KeyboardEvent) => {
+			if (e.code === 'Space') {
+				isSpacePressed = false;
+			}
+		};
+
+		window.addEventListener('keydown', handleKeyDown);
+		window.addEventListener('keyup', handleKeyUp);
+
+		return () => {
+			window.removeEventListener('resize', handleResize);
+			window.removeEventListener('keydown', handleKeyDown);
+			window.removeEventListener('keyup', handleKeyUp);
+			cancelAnimationFrame(frameId);
+		};
 	});
 
 	// Save to localStorage when modified
@@ -210,13 +319,15 @@
 			: 14 + Math.floor(Math.sin(packetAnimClock * 8) * 4)
 	);
 	let successRate = $derived.by(() => {
-		if (chaosDbKilled) return 32.4;
+		const anyNodeDown = nodes.some((n) => n.isDown);
+		if (chaosDbKilled || anyNodeDown) return 32.4;
 		if (chaosDdosFlood) return 88.5;
 		if (chaosLatencySpike) return 94.2;
 		return 99.98;
 	});
 	let systemStatus = $derived.by(() => {
-		if (chaosDbKilled) return { text: 'OUTAGE (500 DB DOWN)', color: '#a63d40', bg: '#fee2e2' };
+		const anyNodeDown = nodes.some((n) => n.isDown);
+		if (chaosDbKilled || anyNodeDown) return { text: 'OUTAGE (CRITICAL DOWN)', color: '#a63d40', bg: '#fee2e2' };
 		if (chaosLatencySpike) return { text: 'DEGRADED (HIGH P99)', color: '#b8860b', bg: '#fef3c7' };
 		if (chaosDdosFlood) return { text: 'SATURATED (RATE LIMITED)', color: '#b8860b', bg: '#fef3c7' };
 		return { text: 'HEALTHY (200 OK)', color: '#2d7a4f', bg: '#dcfce7' };
@@ -275,6 +386,27 @@
 					fillColor: 'transparent',
 					strokeWidth,
 				};
+			} else if (currentTool === 'sticky') {
+				saveHistory();
+				const note = prompt('Tulis isi Sticky Note:', 'Catatan arsitektur / Catatan PRD');
+				if (note) {
+					elements = [
+						...elements,
+						{
+							id: `sticky-${Date.now()}`,
+							tool: 'sticky',
+							x: Math.round(pos.x),
+							y: Math.round(pos.y),
+							width: 170,
+							height: 120,
+							color: '#0f172a',
+							fillColor: stickyColor,
+							strokeWidth: 1,
+							text: note,
+						},
+					];
+					toast.success('Sticky Note disematkan!');
+				}
 			} else if (currentTool === 'text') {
 				const textPrompt = prompt('Masukkan teks catatan:', 'Catatan arsitektur');
 				if (textPrompt) {
@@ -298,6 +430,7 @@
 		} else {
 			selectedNodeId = null;
 			connectSourceId = null;
+			showNodeInspector = false;
 		}
 	}
 
@@ -398,7 +531,7 @@
 	// Node Management
 	function addNode(template: (typeof NODE_CATALOG)[0]) {
 		const newId = `node-${Date.now().toString(36).slice(-4)}`;
-		const canvasCenter = screenToCanvas(window.innerWidth / 2, window.innerHeight / 2);
+		const canvasCenter = screenToCanvas(windowWidth / 2, windowHeight / 2);
 		const newNode: ArchNode = {
 			id: newId,
 			label: template.label,
@@ -408,17 +541,36 @@
 			y: Math.round(canvasCenter.y - 40 + (Math.random() * 40 - 20)),
 			width: 220,
 			height: 84,
+			specs: { cpu: 'Default', ram: 'Default' }
 		};
 		nodes = [...nodes, newNode];
 		selectedNodeId = newId;
+		showNodeInspector = true;
 		toast.success(`Node ${template.label} ditambahkan.`);
 	}
 
 	function removeNode(id: string) {
 		nodes = nodes.filter((n) => n.id !== id);
 		edges = edges.filter((e) => e.from !== id && e.to !== id);
-		if (selectedNodeId === id) selectedNodeId = null;
+		if (selectedNodeId === id) {
+			selectedNodeId = null;
+			showNodeInspector = false;
+		}
 		toast.info('Node dihapus.');
+	}
+
+	function duplicateNode(node: ArchNode) {
+		const newId = `node-${Date.now().toString(36).slice(-4)}`;
+		const copy: ArchNode = {
+			...JSON.parse(JSON.stringify(node)),
+			id: newId,
+			label: `${node.label} (Copy)`,
+			x: node.x + 40,
+			y: node.y + 40,
+		};
+		nodes = [...nodes, copy];
+		selectedNodeId = newId;
+		toast.success(`Node diduplikasi.`);
 	}
 
 	function startConnect(id: string) {
@@ -460,6 +612,7 @@
 		isDraggingNode = true;
 		dragNodeId = node.id;
 		selectedNodeId = node.id;
+		showNodeInspector = true;
 		const pos = screenToCanvas(e.clientX, e.clientY);
 		dragOffset = {
 			x: pos.x - node.x,
@@ -485,7 +638,6 @@
 		const endX = toNode.x;
 		const endY = toNode.y + toNode.height / 2;
 
-		// Cubic bezier evaluation: B(t) = (1-t)^3 P0 + 3(1-t)^2 t P1 + 3(1-t) t^2 P2 + t^3 P3
 		const dx = Math.abs(endX - startX) * 0.55;
 		const p0x = startX, p0y = startY;
 		const p1x = startX + dx, p1y = startY;
@@ -497,6 +649,60 @@
 		const x = mt*mt*mt*p0x + 3*mt*mt*t*p1x + 3*mt*t*t*p2x + t*t*t*p3x;
 		const y = mt*mt*mt*p0y + 3*mt*mt*t*p1y + 3*mt*t*t*p2y + t*t*t*p3y;
 		return { x, y };
+	}
+
+	// Mini-map radar calculation
+	const MINI_SCALE = 0.028; // 5000px canvas -> 140px width
+	let minimapCamera = $derived({
+		x: Math.max(0, (-panX / zoom) * MINI_SCALE),
+		y: Math.max(0, (-panY / zoom) * MINI_SCALE),
+		width: Math.min(140, (windowWidth / zoom) * MINI_SCALE),
+		height: Math.min(100, (windowHeight / zoom) * MINI_SCALE),
+	});
+
+	function handleMinimapClick(e: MouseEvent) {
+		const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		const clickX = e.clientX - rect.left;
+		const clickY = e.clientY - rect.top;
+
+		const targetCanvasX = clickX / MINI_SCALE;
+		const targetCanvasY = clickY / MINI_SCALE;
+
+		panX = windowWidth / 2 - targetCanvasX * zoom;
+		panY = windowHeight / 2 - targetCanvasY * zoom;
+	}
+
+	// AI Architecture Copilot Generation
+	async function generateArchitectureWithAi() {
+		if (!aiPrompt.trim()) {
+			toast.error('Masukkan prompt deskripsi arsitektur.');
+			return;
+		}
+
+		isGeneratingAi = true;
+		try {
+			const res = await fetch('/api/tools/architecture-generate', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ prompt: aiPrompt.trim() }),
+			});
+			const json = (await res.json()) as any;
+			if (json.success && json.data) {
+				nodes = json.data.nodes;
+				edges = json.data.edges;
+				zoom = 0.9;
+				panX = 100;
+				panY = 80;
+				showAiModal = false;
+				toast.success(`✨ Arsitektur "${json.data.title}" berhasil di-generate!`);
+			} else {
+				toast.error(json.error || 'Gagal menghasilkan arsitektur.');
+			}
+		} catch (err: any) {
+			toast.error('Koneksi AI Gateway terputus.');
+		} finally {
+			isGeneratingAi = false;
+		}
 	}
 
 	// Code Generators
@@ -535,6 +741,7 @@
 		return out.join('\n\n');
 	});
 
+	// Multi-format Export Handlers
 	function exportSvg() {
 		const svgEl = document.getElementById('whiteboard-svg-canvas');
 		if (!svgEl) return;
@@ -548,6 +755,92 @@
 		a.click();
 		URL.revokeObjectURL(url);
 		toast.success('SVG Blueprint berhasil diunduh!');
+	}
+
+	function exportPng() {
+		const svgEl = document.getElementById('whiteboard-svg-canvas');
+		if (!svgEl) return;
+		const serializer = new XMLSerializer();
+		const svgStr = serializer.serializeToString(svgEl);
+		const img = new Image();
+		const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+		const url = URL.createObjectURL(svgBlob);
+
+		img.onload = () => {
+			const canvas = document.createElement('canvas');
+			canvas.width = 1920;
+			canvas.height = 1080;
+			const ctx = canvas.getContext('2d');
+			if (ctx) {
+				ctx.fillStyle = '#f8f6f1';
+				ctx.fillRect(0, 0, canvas.width, canvas.height);
+				ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+				const pngUrl = canvas.toDataURL('image/png');
+				const a = document.createElement('a');
+				a.href = pngUrl;
+				a.download = `architecture-screenshot-${Date.now()}.png`;
+				a.click();
+				toast.success('PNG High-Res berhasil diunduh!');
+			}
+			URL.revokeObjectURL(url);
+		};
+		img.src = url;
+	}
+
+	function copyMermaid() {
+		navigator.clipboard.writeText(mermaidDiagram);
+		toast.success('Mermaid code disalin ke clipboard!');
+	}
+
+	function copyTerraform() {
+		navigator.clipboard.writeText(terraformScaffold);
+		toast.success('Terraform HCL disalin ke clipboard!');
+	}
+
+	function saveArchitectureFile() {
+		const payload = {
+			version: 1,
+			exportedAt: new Date().toISOString(),
+			nodes,
+			edges,
+			elements,
+		};
+		const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `nextwork-architecture-${Date.now()}.arch.json`;
+		a.click();
+		URL.revokeObjectURL(url);
+		toast.success('File .arch.json berhasil disimpan!');
+	}
+
+	function handleImportFile(e: Event) {
+		const input = e.target as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+
+		const reader = new FileReader();
+		reader.onload = (event) => {
+			try {
+				const content = event.target?.result as string;
+				const data = JSON.parse(content);
+				if (Array.isArray(data.nodes) && Array.isArray(data.edges)) {
+					nodes = data.nodes;
+					edges = data.edges;
+					if (Array.isArray(data.elements)) {
+						elements = data.elements;
+					}
+					toast.success(`Arsitektur dari ${file.name} berhasil dimuat!`);
+				} else {
+					toast.error('Format file arsitektur tidak valid.');
+				}
+			} catch (err) {
+				toast.error('Gagal membaca file JSON.');
+			}
+			input.value = '';
+		};
+		reader.readAsText(file);
 	}
 
 	function launchAiLab() {
@@ -565,6 +858,15 @@
 </svelte:head>
 
 <div class="whiteboard-container">
+	<!-- Hidden input for JSON file import -->
+	<input
+		type="file"
+		accept=".json,.arch.json"
+		bind:this={fileInputRef}
+		onchange={handleImportFile}
+		style="display: none;"
+	/>
+
 	<!-- Top Navigation & Control Header -->
 	<header class="top-bar">
 		<div class="brand-group">
@@ -614,11 +916,36 @@
 
 		<!-- Action Buttons -->
 		<div class="action-group">
-			<button type="button" class="btn-top" onclick={exportSvg} title="Export sebagai file SVG">
-				📥 Export SVG
+			<!-- AI Copilot Prompt Trigger -->
+			<button
+				type="button"
+				class="btn-ai-prompt"
+				onclick={() => (showAiModal = true)}
+				title="Generate arsitektur dari deskripsi teks AI"
+			>
+				✨ AI Copilot
+			</button>
+
+			<!-- Export Dropdown / Buttons -->
+			<button type="button" class="btn-top" onclick={exportPng} title="Export screenshot PNG">
+				🖼️ PNG
+			</button>
+			<button type="button" class="btn-top" onclick={exportSvg} title="Export file vector SVG">
+				📥 SVG
+			</button>
+			<button type="button" class="btn-top" onclick={saveArchitectureFile} title="Simpan sebagai file .arch.json">
+				💾 Save
+			</button>
+			<button
+				type="button"
+				class="btn-top"
+				onclick={() => fileInputRef?.click()}
+				title="Buka file .arch.json dari disk"
+			>
+				📂 Open
 			</button>
 			<button type="button" class="btn-launch-lab" onclick={launchAiLab}>
-				✨ Launch AI Lab →
+				Launch AI Lab →
 			</button>
 		</div>
 	</header>
@@ -675,7 +1002,7 @@
 				>
 					💣 DDoS 5x
 				</button>
-				{#if chaosDbKilled || chaosLatencySpike || chaosDdosFlood}
+				{#if chaosDbKilled || chaosLatencySpike || chaosDdosFlood || nodes.some((n) => n.isDown)}
 					<button
 						type="button"
 						class="btn-sm danger"
@@ -683,12 +1010,24 @@
 							chaosDbKilled = false;
 							chaosLatencySpike = false;
 							chaosDdosFlood = false;
+							nodes = nodes.map((n) => ({ ...n, isDown: false }));
 							toast.success('Sistem dipulihkan ke kondisi prima.');
 						}}
 					>
 						🧹 Reset Chaos
 					</button>
 				{/if}
+			</div>
+
+			<div class="tool-divider"></div>
+
+			<div class="tool-section">
+				<button type="button" class="btn-sm" onclick={copyMermaid} title="Copy Mermaid code">
+					📊 Copy Mermaid
+				</button>
+				<button type="button" class="btn-sm" onclick={copyTerraform} title="Copy Terraform HCL">
+					🏗️ Copy Terraform
+				</button>
 			</div>
 		{:else}
 			<!-- Whiteboard Tools -->
@@ -742,6 +1081,15 @@
 				<button
 					type="button"
 					class="btn-tool"
+					class:active={currentTool === 'sticky'}
+					onclick={() => (currentTool = 'sticky')}
+					title="Sticky Note Pastel"
+				>
+					📝 Sticky Note
+				</button>
+				<button
+					type="button"
+					class="btn-tool"
 					class:active={currentTool === 'text'}
 					onclick={() => (currentTool = 'text')}
 					title="Catatan Teks"
@@ -763,7 +1111,7 @@
 
 			<!-- Palette Colors (Academic Flat) -->
 			<div class="tool-section">
-				<span class="section-label">Color:</span>
+				<span class="section-label">Stroke:</span>
 				{#each ['#1e3a5f', '#0f172a', '#2d7a4f', '#a63d40', '#b8860b', '#64748b'] as c}
 					<button
 						type="button"
@@ -776,6 +1124,23 @@
 			</div>
 
 			<div class="tool-divider"></div>
+
+			<!-- Sticky Note Color Picker -->
+			{#if currentTool === 'sticky'}
+				<div class="tool-section">
+					<span class="section-label">Note Color:</span>
+					{#each ['#fef08a', '#dcfce7', '#e0e7ff', '#ffedd5'] as sc}
+						<button
+							type="button"
+							class="color-dot square"
+							class:active={stickyColor === sc}
+							style="background: {sc};"
+							onclick={() => (stickyColor = sc)}
+						></button>
+					{/each}
+				</div>
+				<div class="tool-divider"></div>
+			{/if}
 
 			<div class="tool-section">
 				<button type="button" class="btn-sm" onclick={undo} title="Undo coretan">↩ Undo</button>
@@ -826,20 +1191,21 @@
 					{@const fromNode = nodes.find((n) => n.id === edge.from)}
 					{@const toNode = nodes.find((n) => n.id === edge.to)}
 					{#if fromNode && toNode}
+						{@const isEdgeDown = fromNode.isDown || toNode.isDown || (chaosDbKilled && (toNode.type === 'database' || fromNode.type === 'database'))}
 						{@const pathD = getConnectorPath(fromNode, toNode)}
-						<!-- Wire glow / track -->
+						<!-- Wire track -->
 						<path
 							d={pathD}
 							class="arch-wire-bg"
-							stroke={chaosDbKilled && (toNode.type === 'database' || fromNode.type === 'database') ? '#fca5a5' : '#e2e8f0'}
+							stroke={isEdgeDown ? '#fca5a5' : '#e2e8f0'}
 						/>
 						<!-- Active wire line -->
 						<path
 							d={pathD}
 							class="arch-wire"
-							stroke={chaosDbKilled && (toNode.type === 'database' || fromNode.type === 'database') ? '#a63d40' : '#1e3a5f'}
+							stroke={isEdgeDown ? '#a63d40' : '#1e3a5f'}
 							stroke-dasharray={chaosLatencySpike ? '6 6' : 'none'}
-							marker-end="url(#{chaosDbKilled && (toNode.type === 'database' || fromNode.type === 'database') ? 'arrowhead-crit' : 'arrowhead'})"
+							marker-end="url(#{isEdgeDown ? 'arrowhead-crit' : 'arrowhead'})"
 						/>
 
 						<!-- Live Animated Traffic Packets along the wire -->
@@ -851,7 +1217,7 @@
 									cx={pos.x}
 									cy={pos.y}
 									r={chaosDdosFlood ? 5 : 4}
-									fill={chaosDbKilled && (toNode.type === 'database' || fromNode.type === 'database') ? '#a63d40' : '#2d7a4f'}
+									fill={isEdgeDown ? '#a63d40' : '#2d7a4f'}
 									stroke="#ffffff"
 									stroke-width="1.5"
 								/>
@@ -926,6 +1292,32 @@
 								}
 							}}
 						/>
+					{:else if el.tool === 'sticky'}
+						<g
+							class="sticky-group"
+							class:erasing={currentTool === 'eraser'}
+							onclick={() => {
+								if (currentTool === 'eraser') {
+									elements = elements.filter((item) => item.id !== el.id);
+								}
+							}}
+						>
+							<rect
+								x={el.x}
+								y={el.y}
+								width={el.width}
+								height={el.height}
+								fill={el.fillColor || '#fef08a'}
+								stroke="#ded8cc"
+								stroke-width="1"
+								rx="4"
+							/>
+							<foreignObject x={el.x + 8} y={el.y + 8} width={el.width - 16} height={el.height - 16}>
+								<div class="sticky-text-wrapper">
+									{el.text}
+								</div>
+							</foreignObject>
+						</g>
 					{:else if el.tool === 'text'}
 						<text
 							x={el.x}
@@ -1000,7 +1392,7 @@
 						class="node-card type-{node.type}"
 						class:selected={selectedNodeId === node.id}
 						class:connecting={connectSourceId === node.id}
-						class:down={chaosDbKilled && node.type === 'database'}
+						class:down={node.isDown || (chaosDbKilled && node.type === 'database')}
 						style="left: {node.x}px; top: {node.y}px; width: {node.width}px;"
 						onmousedown={(e) => startNodeDrag(e, node)}
 					>
@@ -1035,6 +1427,9 @@
 						<div class="node-content">
 							<div class="node-title">{node.label}</div>
 							<div class="node-sub">{node.provider}</div>
+							{#if node.specs?.engine}
+								<div class="node-spec-tag">{node.specs.engine}</div>
+							{/if}
 						</div>
 
 						<!-- Port handle for wire connection -->
@@ -1059,11 +1454,224 @@
 			<button type="button" class="btn-zoom reset" onclick={zoomReset} title="Reset View">⊙ 100%</button>
 		</div>
 
+		<!-- Interactive Radar Mini-map Navigator (Bottom-Right) -->
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div class="minimap-box" onclick={handleMinimapClick} title="Klik untuk teleport kamera canvas">
+			<div class="minimap-header">RADAR MINI-MAP</div>
+			<div class="minimap-canvas">
+				{#each nodes as n}
+					<div
+						class="mini-node type-{n.type}"
+						style="left: {n.x * MINI_SCALE}px; top: {n.y * MINI_SCALE}px; width: {Math.max(5, n.width * MINI_SCALE)}px; height: {Math.max(3, n.height * MINI_SCALE)}px;"
+					></div>
+				{/each}
+				<!-- Viewport camera rect -->
+				<div
+					class="mini-camera"
+					style="left: {minimapCamera.x}px; top: {minimapCamera.y}px; width: {minimapCamera.width}px; height: {minimapCamera.height}px;"
+				></div>
+			</div>
+		</div>
+
 		<!-- Canvas Quick Help Tip -->
 		<div class="canvas-hint">
 			<span>Space + Drag untuk geser</span> · <span>Scroll untuk zoom</span> · <span>Klik port 🔗 untuk hubungkan</span>
 		</div>
 	</div>
+
+	<!-- Node Inspector Side Panel (Paperdraw Style) -->
+	{#if showNodeInspector && selectedNode}
+		<div class="node-inspector-panel">
+			<div class="inspector-header">
+				<div class="title-wrap">
+					<span class="insp-type">{selectedNode.type.toUpperCase()}</span>
+					<h3>Node Inspector</h3>
+				</div>
+				<button type="button" class="btn-close-insp" onclick={() => (showNodeInspector = false)}>×</button>
+			</div>
+
+			<div class="inspector-body">
+				<div class="form-group">
+					<label for="inp-label">Component Label</label>
+					<input id="inp-label" type="text" bind:value={selectedNode.label} class="inp-field" />
+				</div>
+
+				<div class="form-row">
+					<div class="form-group">
+						<label for="inp-provider">Provider</label>
+						<select id="inp-provider" bind:value={selectedNode.provider} class="inp-field">
+							<option value="Cloudflare">Cloudflare</option>
+							<option value="AWS">AWS</option>
+							<option value="Docker">Docker</option>
+							<option value="Kubernetes">Kubernetes</option>
+							<option value="GCP">GCP</option>
+							<option value="PostgreSQL">PostgreSQL</option>
+							<option value="Redis">Redis</option>
+							<option value="9router">9router AI</option>
+						</select>
+					</div>
+
+					<div class="form-group">
+						<label for="inp-type">Category</label>
+						<select id="inp-type" bind:value={selectedNode.type} class="inp-field">
+							<option value="gateway">Gateway</option>
+							<option value="compute">Compute</option>
+							<option value="database">Database</option>
+							<option value="queue">Queue</option>
+							<option value="storage">Storage</option>
+							<option value="security">Security</option>
+							<option value="ai">AI Node</option>
+						</select>
+					</div>
+				</div>
+
+				<div class="form-section-title">Hardware & Engine Specs</div>
+
+				<div class="form-group">
+					<label for="inp-engine">Engine / Image</label>
+					<input
+						id="inp-engine"
+						type="text"
+						placeholder="e.g. Postgres 16 / D1 / Redis 7"
+						value={selectedNode.specs?.engine || ''}
+						oninput={(e) => {
+							selectedNode.specs = { ...selectedNode.specs, engine: (e.target as HTMLInputElement).value };
+						}}
+						class="inp-field"
+					/>
+				</div>
+
+				<div class="form-row">
+					<div class="form-group">
+						<label for="inp-cpu">CPU / vCPU</label>
+						<input
+							id="inp-cpu"
+							type="text"
+							placeholder="e.g. 2 vCPU"
+							value={selectedNode.specs?.cpu || ''}
+							oninput={(e) => {
+								selectedNode.specs = { ...selectedNode.specs, cpu: (e.target as HTMLInputElement).value };
+							}}
+							class="inp-field"
+						/>
+					</div>
+					<div class="form-group">
+						<label for="inp-ram">RAM Memory</label>
+						<input
+							id="inp-ram"
+							type="text"
+							placeholder="e.g. 4 GB"
+							value={selectedNode.specs?.ram || ''}
+							oninput={(e) => {
+								selectedNode.specs = { ...selectedNode.specs, ram: (e.target as HTMLInputElement).value };
+							}}
+							class="inp-field"
+						/>
+					</div>
+				</div>
+
+				<div class="form-group">
+					<label for="inp-notes">Resilience & Failover Notes</label>
+					<textarea
+						id="inp-notes"
+						rows="2"
+						placeholder="Catatan arsitektur atau konfigurasi failover"
+						value={selectedNode.specs?.notes || ''}
+						oninput={(e) => {
+							selectedNode.specs = { ...selectedNode.specs, notes: (e.target as HTMLTextAreaElement).value };
+						}}
+						class="inp-field"
+					></textarea>
+				</div>
+
+				<!-- Single Node Chaos Control -->
+				<div class="node-chaos-box">
+					<div class="chaos-desc">
+						<strong>Node Health Simulation</strong>
+						<span>Simulasi crash lokal pada node ini saja untuk menguji circuit breaker.</span>
+					</div>
+					<button
+						type="button"
+						class="btn-node-down"
+						class:down={selectedNode.isDown}
+						onclick={() => (selectedNode.isDown = !selectedNode.isDown)}
+					>
+						{selectedNode.isDown ? '💥 Node Offline (Crash)' : '✓ Node Healthy (Online)'}
+					</button>
+				</div>
+
+				<div class="inspector-actions">
+					<button type="button" class="btn-insp-sec" onclick={() => duplicateNode(selectedNode)}>
+						📑 Duplicate
+					</button>
+					<button type="button" class="btn-insp-danger" onclick={() => removeNode(selectedNode.id)}>
+						🗑️ Delete Node
+					</button>
+				</div>
+			</div>
+		</div>
+	{/if}
+
+	<!-- AI Architecture Copilot Modal -->
+	{#if showAiModal}
+		<div class="modal-backdrop" onclick={() => (showAiModal = false)}>
+			<div class="modal-content" onclick={(e) => e.stopPropagation()}>
+				<div class="modal-header">
+					<div class="ai-badge">✨ 9ROUTER AI COPILOT</div>
+					<h2>Generate Cloud Architecture</h2>
+					<p>Jelaskan sistem yang ingin Anda bangun. AI akan merancang topologi node dan kabel koneksi secara instan.</p>
+				</div>
+
+				<div class="modal-body">
+					<textarea
+						bind:value={aiPrompt}
+						rows="3"
+						placeholder="e.g., Sistem streaming video microservices dengan Redis cache, S3 bucket, dan Kafka event broker."
+						class="ai-prompt-area"
+					></textarea>
+
+					<div class="quick-prompts">
+						<span class="quick-label">Contoh Cepat:</span>
+						<button
+							type="button"
+							class="btn-qp"
+							onclick={() => (aiPrompt = 'Sistem ride hailing seperti Uber dengan Redis geospatial, Go API gateway, dan driver tracking Kafka')}
+						>
+							🚗 Uber Dispatch
+						</button>
+						<button
+							type="button"
+							class="btn-qp"
+							onclick={() => (aiPrompt = 'E-commerce flash sale checkout dengan Redis inventory lock, Postgres orders DB, dan Stripe payment webhook')}
+						>
+							🛒 Flash Sale Checkout
+						</button>
+						<button
+							type="button"
+							class="btn-qp"
+							onclick={() => (aiPrompt = 'RAG AI Assistant dengan pgvector semantic search, Cloudflare Workers, dan DeepSeek LLM gateway')}
+						>
+							🧠 AI RAG Pipeline
+						</button>
+					</div>
+				</div>
+
+				<div class="modal-footer">
+					<button type="button" class="btn-cancel" onclick={() => (showAiModal = false)}>
+						Batal
+					</button>
+					<button
+						type="button"
+						class="btn-generate"
+						disabled={isGeneratingAi || !aiPrompt.trim()}
+						onclick={generateArchitectureWithAi}
+					>
+						{isGeneratingAi ? '⏳ Merancang Sistem...' : '✨ Generate Blueprint'}
+					</button>
+				</div>
+			</div>
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -1081,6 +1689,7 @@
 		color: #0f172a;
 		overflow: hidden;
 		user-select: none;
+		position: relative;
 	}
 
 	/* Top Navigation Bar */
@@ -1188,13 +1797,27 @@
 	.action-group {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.45rem;
+	}
+
+	.btn-ai-prompt {
+		font-size: 0.82rem;
+		font-weight: 700;
+		padding: 0.4rem 0.75rem;
+		background: #fef3c7;
+		border: 1px solid #f59e0b;
+		color: #b45309;
+		border-radius: 4px;
+		cursor: pointer;
+	}
+	.btn-ai-prompt:hover {
+		background: #fde68a;
 	}
 
 	.btn-top {
 		font-size: 0.82rem;
 		font-weight: 600;
-		padding: 0.4rem 0.75rem;
+		padding: 0.4rem 0.65rem;
 		border: 1px solid #ded8cc;
 		background: #ffffff;
 		border-radius: 4px;
@@ -1208,7 +1831,7 @@
 	.btn-launch-lab {
 		font-size: 0.82rem;
 		font-weight: 700;
-		padding: 0.45rem 0.9rem;
+		padding: 0.45rem 0.85rem;
 		background: #1e3a5f;
 		color: #ffffff;
 		border: none;
@@ -1334,6 +1957,9 @@
 		border-color: #0f172a;
 		transform: scale(1.15);
 	}
+	.color-dot.square {
+		border-radius: 3px;
+	}
 
 	/* Infinite Canvas Viewport */
 	.infinite-viewport {
@@ -1379,11 +2005,21 @@
 		stroke-width: 2;
 	}
 
+	.sticky-text-wrapper {
+		font-family: 'Inter', system-ui, sans-serif;
+		font-size: 12px;
+		line-height: 1.4;
+		color: #0f172a;
+		white-space: pre-wrap;
+		word-break: break-word;
+	}
+
 	polyline.erasing:hover,
 	rect.erasing:hover,
 	ellipse.erasing:hover,
 	line.erasing:hover,
-	text.erasing:hover {
+	text.erasing:hover,
+	.sticky-group.erasing:hover {
 		opacity: 0.3;
 		cursor: pointer;
 	}
@@ -1492,6 +2128,17 @@
 		color: #64748b;
 	}
 
+	.node-spec-tag {
+		display: inline-block;
+		margin-top: 0.3rem;
+		font-size: 0.65rem;
+		font-weight: 600;
+		background: #f1ede4;
+		color: #1e3a5f;
+		padding: 0.15rem 0.4rem;
+		border-radius: 3px;
+	}
+
 	.port-out {
 		position: absolute;
 		right: -6px;
@@ -1548,10 +2195,62 @@
 		padding: 0 0.4rem;
 	}
 
-	.canvas-hint {
+	/* Radar Mini-map Navigator */
+	.minimap-box {
 		position: absolute;
 		bottom: 1.25rem;
 		right: 1.25rem;
+		width: 140px;
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		overflow: hidden;
+		z-index: 30;
+		cursor: pointer;
+		box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+	}
+
+	.minimap-header {
+		font-size: 0.58rem;
+		font-weight: 800;
+		letter-spacing: 0.05em;
+		background: #f1ede4;
+		color: #64748b;
+		padding: 0.2rem 0.4rem;
+		border-bottom: 1px solid #ded8cc;
+		text-align: center;
+	}
+
+	.minimap-canvas {
+		position: relative;
+		width: 140px;
+		height: 95px;
+		background: #faf8f5;
+	}
+
+	.mini-node {
+		position: absolute;
+		background: #1e3a5f;
+		border-radius: 1px;
+	}
+	.mini-node.type-database {
+		background: #b8860b;
+	}
+	.mini-node.type-compute {
+		background: #2d7a4f;
+	}
+
+	.mini-camera {
+		position: absolute;
+		border: 1.5px solid #a63d40;
+		background: rgba(166, 61, 64, 0.12);
+		pointer-events: none;
+	}
+
+	.canvas-hint {
+		position: absolute;
+		bottom: 1.25rem;
+		left: 170px;
 		font-size: 0.72rem;
 		color: #64748b;
 		background: #ffffffcc;
@@ -1560,5 +2259,305 @@
 		border-radius: 4px;
 		padding: 0.35rem 0.75rem;
 		z-index: 30;
+	}
+
+	/* Node Inspector Drawer */
+	.node-inspector-panel {
+		position: absolute;
+		top: 96px;
+		right: 0;
+		bottom: 0;
+		width: 320px;
+		background: #ffffff;
+		border-left: 1px solid #ded8cc;
+		z-index: 45;
+		display: flex;
+		flex-direction: column;
+		overflow-y: auto;
+		box-shadow: -2px 0 12px rgba(0,0,0,0.03);
+	}
+
+	.inspector-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: 0.75rem 1rem;
+		border-bottom: 1px solid #ded8cc;
+		background: #f8f6f1;
+	}
+
+	.insp-type {
+		font-size: 0.62rem;
+		font-weight: 800;
+		color: #64748b;
+		letter-spacing: 0.05em;
+	}
+
+	.title-wrap h3 {
+		font-size: 0.95rem;
+		font-weight: 700;
+		margin: 0;
+		color: #1e3a5f;
+	}
+
+	.btn-close-insp {
+		background: transparent;
+		border: none;
+		font-size: 1.2rem;
+		color: #64748b;
+		cursor: pointer;
+	}
+
+	.inspector-body {
+		padding: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+
+	.form-group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+	}
+
+	.form-group label {
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: #64748b;
+	}
+
+	.form-row {
+		display: flex;
+		gap: 0.6rem;
+	}
+	.form-row .form-group {
+		flex: 1;
+	}
+
+	.inp-field {
+		font-family: inherit;
+		font-size: 0.85rem;
+		padding: 0.45rem 0.65rem;
+		border: 1px solid #ded8cc;
+		border-radius: 4px;
+		background: #ffffff;
+		color: #0f172a;
+	}
+	.inp-field:focus {
+		outline: none;
+		border-color: #1e3a5f;
+	}
+
+	.form-section-title {
+		font-size: 0.72rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: #1e3a5f;
+		border-bottom: 1px solid #ded8cc;
+		padding-bottom: 0.3rem;
+		margin-top: 0.5rem;
+	}
+
+	.node-chaos-box {
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 0.75rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+	}
+
+	.chaos-desc strong {
+		display: block;
+		font-size: 0.82rem;
+		color: #0f172a;
+	}
+	.chaos-desc span {
+		font-size: 0.72rem;
+		color: #64748b;
+	}
+
+	.btn-node-down {
+		font-size: 0.8rem;
+		font-weight: 700;
+		padding: 0.45rem 0.75rem;
+		background: #dcfce7;
+		color: #2d7a4f;
+		border: 1px solid #86efac;
+		border-radius: 4px;
+		cursor: pointer;
+	}
+	.btn-node-down.down {
+		background: #fee2e2;
+		color: #a63d40;
+		border-color: #fca5a5;
+	}
+
+	.inspector-actions {
+		display: flex;
+		gap: 0.5rem;
+		margin-top: 0.8rem;
+	}
+
+	.btn-insp-sec {
+		flex: 1;
+		font-size: 0.8rem;
+		font-weight: 600;
+		padding: 0.45rem;
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		border-radius: 4px;
+		color: #0f172a;
+		cursor: pointer;
+	}
+	.btn-insp-sec:hover {
+		background: #f1ede4;
+	}
+
+	.btn-insp-danger {
+		font-size: 0.8rem;
+		font-weight: 600;
+		padding: 0.45rem 0.75rem;
+		background: #fee2e2;
+		border: 1px solid #fca5a5;
+		color: #a63d40;
+		border-radius: 4px;
+		cursor: pointer;
+	}
+	.btn-insp-danger:hover {
+		background: #fecaca;
+	}
+
+	/* Modal Backdrop & Content */
+	.modal-backdrop {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background: rgba(15, 23, 42, 0.45);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 100;
+		backdrop-filter: blur(2px);
+	}
+
+	.modal-content {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		border-radius: 8px;
+		width: 520px;
+		max-width: 92vw;
+		padding: 1.5rem;
+		box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+	}
+
+	.ai-badge {
+		font-size: 0.72rem;
+		font-weight: 800;
+		letter-spacing: 0.05em;
+		color: #b45309;
+		margin-bottom: 0.3rem;
+	}
+
+	.modal-header h2 {
+		font-size: 1.25rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		margin: 0 0 0.35rem 0;
+	}
+
+	.modal-header p {
+		font-size: 0.85rem;
+		color: #64748b;
+		margin: 0;
+	}
+
+	.modal-body {
+		margin-top: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+
+	.ai-prompt-area {
+		width: 100%;
+		box-sizing: border-box;
+		font-family: inherit;
+		font-size: 0.9rem;
+		padding: 0.75rem;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		resize: vertical;
+	}
+	.ai-prompt-area:focus {
+		outline: none;
+		border-color: #1e3a5f;
+	}
+
+	.quick-prompts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		align-items: center;
+	}
+
+	.quick-label {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: #64748b;
+	}
+
+	.btn-qp {
+		font-size: 0.75rem;
+		font-weight: 600;
+		padding: 0.25rem 0.5rem;
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		border-radius: 4px;
+		cursor: pointer;
+		color: #1e3a5f;
+	}
+	.btn-qp:hover {
+		background: #f1ede4;
+	}
+
+	.modal-footer {
+		margin-top: 1.25rem;
+		display: flex;
+		justify-content: flex-end;
+		gap: 0.6rem;
+	}
+
+	.btn-cancel {
+		font-size: 0.85rem;
+		font-weight: 600;
+		padding: 0.5rem 1rem;
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		border-radius: 4px;
+		cursor: pointer;
+	}
+
+	.btn-generate {
+		font-size: 0.85rem;
+		font-weight: 700;
+		padding: 0.5rem 1.25rem;
+		background: #1e3a5f;
+		color: #ffffff;
+		border: none;
+		border-radius: 4px;
+		cursor: pointer;
+	}
+	.btn-generate:hover:not(:disabled) {
+		background: #152942;
+	}
+	.btn-generate:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
 	}
 </style>

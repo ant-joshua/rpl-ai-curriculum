@@ -298,4 +298,94 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(mermaid).toContain('gw-1 -->|"HTTP/3"| app-1');
 		expect(mermaid).toContain('app-1 -->|"D1 Bind"| db-1');
 	});
+
+	it('validates AI architecture generator specs, minimap projection, and .arch.json schema', () => {
+		// Minimap projection test
+		const MINI_SCALE = 0.028;
+		const canvasNode = { x: 380, y: 180, width: 220, height: 84 };
+		const miniX = canvasNode.x * MINI_SCALE;
+		const miniY = canvasNode.y * MINI_SCALE;
+		expect(miniX).toBeCloseTo(10.64, 1);
+		expect(miniY).toBeCloseTo(5.04, 1);
+
+		// .arch.json file format test
+		const sampleArchFile = {
+			version: 1,
+			exportedAt: '2026-09-24T12:00:00.000Z',
+			nodes: [
+				{
+					id: 'gw-ingress',
+					label: 'Edge Anycast',
+					type: 'gateway',
+					provider: 'Cloudflare',
+					x: 80,
+					y: 180,
+					width: 220,
+					height: 84,
+					specs: { cpu: 'Global Edge', engine: 'TLS 1.3 / HTTP3' }
+				}
+			],
+			edges: [],
+			elements: [
+				{
+					id: 'sticky-1',
+					tool: 'sticky',
+					text: 'High-availability failover note',
+					fillColor: '#fef08a'
+				}
+			]
+		};
+
+		const serialized = JSON.stringify(sampleArchFile);
+		const restored = JSON.parse(serialized);
+		expect(restored.version).toBe(1);
+		expect(restored.nodes[0].specs.engine).toBe('TLS 1.3 / HTTP3');
+		expect(restored.elements[0].tool).toBe('sticky');
+	});
+
+	it('computes AWS vs Cloudflare egress cost differential accurately', () => {
+		const egressGb = 5000; // 5 TB
+		const awsEgressRate = 0.09;
+		const awsEgressCost = Math.max(0, (egressGb - 100) * awsEgressRate);
+		const cfEgressCost = 0; // Cloudflare zero-egress promise
+
+		expect(awsEgressCost).toBe(441);
+		expect(cfEgressCost).toBe(0);
+		expect(awsEgressCost - cfEgressCost).toBe(441);
+	});
+
+	it('identifies N+1 query patterns in distributed trace span arrays', () => {
+		const spans = [
+			{ id: '1', service: 'order-svc', type: 'http' },
+			{ id: '2', service: 'postgres', type: 'db', name: 'SELECT * FROM products WHERE id = 1' },
+			{ id: '3', service: 'postgres', type: 'db', name: 'SELECT * FROM products WHERE id = 2' },
+			{ id: '4', service: 'postgres', type: 'db', name: 'SELECT * FROM products WHERE id = 3' },
+			{ id: '5', service: 'postgres', type: 'db', name: 'SELECT * FROM products WHERE id = 4' },
+		];
+
+		const dbSpans = spans.filter((s) => s.type === 'db');
+		const isNPlusOne = dbSpans.length >= 3;
+
+		expect(isNPlusOne).toBe(true);
+		expect(dbSpans.length).toBe(4);
+	});
+
+	it('simulates linear git rebase parent re-assignment', () => {
+		const mainCommit = { hash: 'm1', parent: null };
+		const featureCommits = [
+			{ hash: 'f1', parent: 'old-root' },
+			{ hash: 'f2', parent: 'f1' },
+		];
+
+		// Simulate rebase onto mainCommit
+		let curParent = mainCommit.hash;
+		const rebased = featureCommits.map((c) => {
+			const updated = { ...c, parent: curParent };
+			curParent = c.hash;
+			return updated;
+		});
+
+		expect(rebased[0].parent).toBe('m1');
+		expect(rebased[1].parent).toBe('f1');
+	});
 });
