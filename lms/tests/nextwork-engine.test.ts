@@ -798,4 +798,51 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(allSlugs.length).toBe(3);
 		expect(allSlugs).toEqual(['p1', 'p2', 'p3']);
 	});
+
+	it('computes circuit breaker sliding window failure rate and trip threshold', () => {
+		const recentCalls = [
+			{ success: false },
+			{ success: true },
+			{ success: false },
+			{ success: false },
+			{ success: true }
+		];
+		const failureThresholdPct = 50;
+		const failedCount = recentCalls.filter((c) => !c.success).length;
+		const failureRate = Math.round((failedCount / recentCalls.length) * 100);
+
+		expect(failureRate).toBe(60);
+		expect(failureRate >= failureThresholdPct).toBe(true);
+	});
+
+	it('computes Redlock quorum threshold and validates fencing token monotonicity', () => {
+		const clusterNodes = 5;
+		const quorum = Math.floor(clusterNodes / 2) + 1;
+		expect(quorum).toBe(3);
+
+		const storageLastToken = 100;
+		const isTokenAcceptable = (token: number) => token > storageLastToken;
+		expect(isTokenAcceptable(101)).toBe(true);
+		expect(isTokenAcceptable(99)).toBe(false); // Stale client paused by GC rejected
+	});
+
+	it('calculates theoretical false positive probability for Bloom Filter', () => {
+		const m = 32;
+		const k = 3;
+		const n = 3;
+		const exponent = (-k * n) / m;
+		const p = Math.pow(1 - Math.exp(exponent), k);
+		const pct = Math.round(p * 1000) / 10;
+		expect(pct).toBeGreaterThan(0);
+		expect(pct).toBeLessThan(10);
+	});
+
+	it('flags critical CORS misconfiguration with wildcard and credentials', () => {
+		const auditCors = (origin: string, credentials: boolean) => {
+			if (origin === '*' && credentials) return 'CRITICAL_REJECTION';
+			return 'VALID';
+		};
+		expect(auditCors('*', true)).toBe('CRITICAL_REJECTION');
+		expect(auditCors('https://example.com', true)).toBe('VALID');
+	});
 });
