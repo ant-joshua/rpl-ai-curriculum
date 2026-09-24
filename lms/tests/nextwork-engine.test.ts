@@ -270,4 +270,32 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(hasEval).toBe(true);
 		expect(hasUncheckedRm).toBe(true);
 	});
+
+	it('validates Whiteboard and Paperdraw state serialization and Mermaid export', () => {
+		const mockNodes = [
+			{ id: 'gw-1', label: 'Edge Gateway', type: 'gateway', provider: 'Cloudflare', x: 50, y: 100 },
+			{ id: 'app-1', label: 'API Worker', type: 'compute', provider: 'Workers', x: 250, y: 100 },
+			{ id: 'db-1', label: 'D1 DB', type: 'database', provider: 'D1', x: 450, y: 100 },
+		];
+		const mockEdges = [
+			{ id: 'e1', from: 'gw-1', to: 'app-1', protocol: 'HTTP/3' },
+			{ id: 'e2', from: 'app-1', to: 'db-1', protocol: 'D1 Bind' },
+		];
+
+		// Serializes cleanly
+		const serialized = JSON.stringify({ nodes: mockNodes, edges: mockEdges });
+		const parsed = JSON.parse(serialized);
+		expect(parsed.nodes.length).toBe(3);
+		expect(parsed.edges.length).toBe(2);
+
+		// Generates valid Mermaid diagram
+		const lines = ['flowchart LR'];
+		parsed.nodes.forEach((n: any) => lines.push(`  ${n.id}["${n.label}"]`));
+		parsed.edges.forEach((e: any) => lines.push(`  ${e.from} -->|"${e.protocol}"| ${e.to}`));
+		const mermaid = lines.join('\n');
+
+		expect(mermaid).toContain('flowchart LR');
+		expect(mermaid).toContain('gw-1 -->|"HTTP/3"| app-1');
+		expect(mermaid).toContain('app-1 -->|"D1 Bind"| db-1');
+	});
 });

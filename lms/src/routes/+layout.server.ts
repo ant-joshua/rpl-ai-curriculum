@@ -22,7 +22,8 @@ const PUBLIC_PATHS = new Set([
 	'/privacy',
 	'/terms',
 	'/pricing',
-	'/offline'
+	'/offline',
+	'/whiteboard'
 ]);
 
 const PUBLIC_PREFIXES = [
@@ -39,6 +40,7 @@ const PUBLIC_PREFIXES = [
 	'/projects',
 	'/portfolio',
 	'/create',
+	'/whiteboard',
 	'/t/'
 ];
 
