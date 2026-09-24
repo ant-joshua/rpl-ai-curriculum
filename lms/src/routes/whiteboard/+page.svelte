@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { addToast } from '$lib/stores/toast.svelte';
+	import JSZip from 'jszip';
 
 	// Types for System Design Simulator (Paperdraw mode)
 	interface ArchNode {
@@ -65,6 +66,16 @@
 		x: number;
 		y: number;
 		lastSeen: number;
+	}
+
+	interface IncidentDrill {
+		id: string;
+		title: string;
+		brief: string;
+		symptoms: string[];
+		hint: string;
+		rewardXp: number;
+		checkResolved: (nodes: ArchNode[], edges: ArchEdge[]) => boolean;
 	}
 
 	const toast = {
@@ -189,6 +200,48 @@
 	let showSecurityModal = $state(false);
 	let showExportCodeModal = $state(false);
 	let exportCodeTab = $state<'docker' | 'pulumi' | 'terraform' | 'mermaid'>('docker');
+	let showCostModal = $state(false);
+	let showDrillsModal = $state(false);
+	let showDefenseModal = $state(false);
+
+	// SRE Incident Drills State
+	const INCIDENT_DRILLS: IncidentDrill[] = [
+		{
+			id: 'black-friday',
+			title: 'Black Friday Cache Stampede',
+			brief: 'Lonjakan traffic 100.000 RPS. Redis cache cold reboot, D1/Postgres connection pool exhausted (Error 503 Outage).',
+			symptoms: ['Database p99 latency >900ms', 'Connection Pool 100% Saturation', 'HTTP 503 Outage'],
+			hint: 'Tambahkan node In-Memory Cache (Redis/KV) atau Queue buffer untuk menyerap lonjakan request.',
+			rewardXp: 100,
+			checkResolved: (n, e) => n.some((item) => /cache|redis|kv/i.test(item.label) || item.type === 'queue'),
+		},
+		{
+			id: 'pool-exhaustion',
+			title: 'Postgres Connection Pool Exhaustion',
+			brief: 'Worker API membuka koneksi DB langsung per invocation tanpa connection pooler. Batas 100 koneksi terlampaui.',
+			symptoms: ['FATAL: remaining connection slots reserved', 'Worker API hanging indefinitely'],
+			hint: 'Pasang node connection pooler (PgBouncer/Hyperdrive) atau pasang WAF/Rate Limiter di depan ingress.',
+			rewardXp: 80,
+			checkResolved: (n, e) => n.some((item) => /pool|bouncer|hyperdrive|waf|shield/i.test(item.label) || item.type === 'security'),
+		},
+		{
+			id: 'kafka-consumer-lag',
+			title: 'Queue Backpressure & Consumer OOM',
+			brief: 'Event queue menumpuk 50.000 unhandled messages. Single worker kehabisan memory RAM.',
+			symptoms: ['Consumer Lag: 52,140 messages', 'Worker Out-Of-Memory termination'],
+			hint: 'Tambahkan secondary compute worker untuk scale out consumer group secara paralel.',
+			rewardXp: 90,
+			checkResolved: (n, e) => n.filter((item) => item.type === 'compute').length >= 2,
+		},
+	];
+	let activeDrill = $state<IncidentDrill | null>(null);
+
+	// AI Defense Exam State
+	let defenseStep = $state<'intro' | 'questions' | 'evaluating' | 'result'>('intro');
+	let defenseQuestions = $state<any[]>([]);
+	let defenseAnswers = $state<string[]>(['', '', '']);
+	let defenseEvaluation = $state<any>(null);
+	let isDefenseLoading = $state(false);
 
 	// Export / Import File Reference
 	let fileInputRef: HTMLInputElement | undefined = $state();
@@ -233,6 +286,36 @@
 			// ignore
 		}
 
+		// Check shareable URL parameter ?arch=
+		try {
+			const searchParams = new URLSearchParams(window.location.search);
+			const archParam = searchParams.get('arch');
+			if (archParam) {
+				const decodedJson = decodeURIComponent(atob(archParam));
+				const parsed = JSON.parse(decodedJson);
+				if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
+					nodes = parsed.nodes;
+					edges = parsed.edges;
+					toast.success('✨ Arsitektur dari URL bersama berhasil dimuat!');
+				}
+			} else {
+				// Load from localStorage if available
+				const saved = localStorage.getItem('nextwork_whiteboard_state');
+				if (saved) {
+					const parsed = JSON.parse(saved);
+					if (parsed.nodes && parsed.edges) {
+						nodes = parsed.nodes;
+						edges = parsed.edges;
+					}
+					if (parsed.elements) {
+						elements = parsed.elements;
+					}
+				}
+			}
+		} catch (e) {
+			// ignore
+		}
+
 		// Prune inactive peers
 		const peerPruneTimer = setInterval(() => {
 			const now = Date.now();
@@ -242,23 +325,6 @@
 				}
 			});
 		}, 2500);
-
-		// Load from localStorage if available
-		try {
-			const saved = localStorage.getItem('nextwork_whiteboard_state');
-			if (saved) {
-				const parsed = JSON.parse(saved);
-				if (parsed.nodes && parsed.edges) {
-					nodes = parsed.nodes;
-					edges = parsed.edges;
-				}
-				if (parsed.elements) {
-					elements = parsed.elements;
-				}
-			}
-		} catch (e) {
-			// ignore
-		}
 
 		let frameId: number;
 		const loop = () => {
@@ -284,6 +350,9 @@
 				showAiModal = false;
 				showSecurityModal = false;
 				showExportCodeModal = false;
+				showCostModal = false;
+				showDrillsModal = false;
+				showDefenseModal = false;
 			}
 		};
 		const handleKeyUp = (e: KeyboardEvent) => {
@@ -397,6 +466,305 @@
 		if (chaosDdosFlood) return { text: 'SATURATED (RATE LIMITED)', color: '#b8860b', bg: '#fef3c7' };
 		return { text: 'HEALTHY (200 OK)', color: '#2d7a4f', bg: '#dcfce7' };
 	});
+
+	// Live Cloud Cost & Carbon Footprint Estimator
+	let cloudCostEstimate = $derived.by(() => {
+		let awsCompute = 0;
+		let awsDb = 0;
+		let awsCache = 0;
+		let awsQueue = 0;
+		let awsStorage = 0;
+		let cfCompute = 5.0; // Base Workers Paid
+		let cfDb = 0;
+		let cfCache = 0;
+		let cfQueue = 0;
+		let cfStorage = 0;
+
+		nodes.forEach((n) => {
+			if (n.type === 'compute') {
+				awsCompute += 38.0; // ECS Fargate
+				cfCompute += 1.5;
+			} else if (n.type === 'database') {
+				if (/cache|redis|kv/i.test(n.label)) {
+					awsCache += 48.0; // ElastiCache
+					cfCache += 0.5;
+				} else {
+					awsDb += 115.0; // RDS Multi-AZ Postgres
+					cfDb += 5.0;
+				}
+			} else if (n.type === 'queue') {
+				awsQueue += 24.0; // SQS / MSK
+				cfQueue += 0.4;
+			} else if (n.type === 'storage') {
+				awsStorage += 18.0; // S3
+				cfStorage += 1.5;
+			}
+		});
+
+		const awsNatAndAlb = nodes.length > 0 ? 54.5 : 0;
+		const awsEgress = nodes.length > 0 ? 72.0 : 0; // 800GB @ $0.09/GB
+		const totalAws = awsCompute + awsDb + awsCache + awsQueue + awsStorage + awsNatAndAlb + awsEgress;
+		const totalCf = nodes.length > 0 ? (cfCompute + cfDb + cfCache + cfQueue + cfStorage) : 0;
+		const monthlySavings = Math.max(0, totalAws - totalCf);
+		const savingsPercent = totalAws > 0 ? Math.round((monthlySavings / totalAws) * 100) : 0;
+
+		const awsCarbonKg = Math.round((totalAws / 5.2) * 10) / 10;
+		const cfCarbonKg = Math.round((totalCf / 1.8) * 10) / 10;
+
+		return {
+			awsTotal: Math.round(totalAws),
+			cfTotal: Math.round(totalCf * 10) / 10,
+			monthlySavings: Math.round(monthlySavings),
+			savingsPercent,
+			awsCarbonKg,
+			cfCarbonKg,
+			carbonSavedKg: Math.max(0, Math.round((awsCarbonKg - cfCarbonKg) * 10) / 10),
+		};
+	});
+
+	// SRE Incident Drill Trigger & Verification
+	function triggerIncidentDrill(drill: IncidentDrill) {
+		activeDrill = drill;
+		showDrillsModal = false;
+		if (drill.id === 'black-friday') {
+			chaosLatencySpike = true;
+			trafficRps = 8000;
+		} else if (drill.id === 'pool-exhaustion') {
+			chaosDbKilled = true;
+		} else if (drill.id === 'kafka-consumer-lag') {
+			chaosDdosFlood = true;
+		}
+		toast.error(`🚨 ALERT: ${drill.title} aktif! Selesaikan masalah arsitektur.`);
+	}
+
+	function verifyIncidentResolution() {
+		if (!activeDrill) return;
+		const isResolved = activeDrill.checkResolved(nodes, edges);
+		if (isResolved) {
+			const earnedXp = activeDrill.rewardXp;
+			chaosLatencySpike = false;
+			chaosDbKilled = false;
+			chaosDdosFlood = false;
+			toast.success(`🎉 Insiden TERSELESAIKAN! +${earnedXp} XP (SRE Incident Responder)`);
+			activeDrill = null;
+		} else {
+			toast.error(`❌ Sistem masih belum stabil. Hint: ${activeDrill.hint}`);
+		}
+	}
+
+	function abortIncident() {
+		activeDrill = null;
+		chaosLatencySpike = false;
+		chaosDbKilled = false;
+		chaosDdosFlood = false;
+		nodes = nodes.map((n) => ({ ...n, isDown: false }));
+		toast.info('Drill dihentikan.');
+	}
+
+	// Shareable URL Copy
+	function copyShareableLink() {
+		try {
+			const payload = {
+				nodes: nodes.map((n) => ({
+					id: n.id,
+					label: n.label,
+					type: n.type,
+					provider: n.provider,
+					x: n.x,
+					y: n.y,
+					width: n.width,
+					height: n.height,
+					specs: n.specs,
+				})),
+				edges,
+			};
+			const jsonStr = JSON.stringify(payload);
+			const b64 = btoa(encodeURIComponent(jsonStr));
+			const shareUrl = `${window.location.origin}/whiteboard?arch=${b64}`;
+			navigator.clipboard.writeText(shareUrl);
+			toast.success('🔗 Link shareable arsitektur disalin ke clipboard!');
+		} catch (e) {
+			toast.error('Gagal membuat share link.');
+		}
+	}
+
+	// AI Principal Architect Defense Handlers
+	async function startDefenseExam() {
+		isDefenseLoading = true;
+		defenseStep = 'questions';
+		try {
+			const res = await fetch('/api/tools/architecture-defense', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ action: 'generate_questions', nodes, edges }),
+			});
+			const json = (await res.json()) as any;
+			if (json.success && Array.isArray(json.questions)) {
+				defenseQuestions = json.questions;
+				defenseAnswers = json.questions.map(() => '');
+			} else {
+				toast.error('Gagal memuat pertanyaan ujian.');
+			}
+		} catch (e) {
+			toast.error('Koneksi AI Gateway terputus.');
+		} finally {
+			isDefenseLoading = false;
+		}
+	}
+
+	async function submitDefenseExam() {
+		const unanswered = defenseAnswers.some((a) => !a.trim());
+		if (unanswered) {
+			toast.error('Harap jawab ketiga pertanyaan sebelum submit.');
+			return;
+		}
+
+		isDefenseLoading = true;
+		defenseStep = 'evaluating';
+		try {
+			const payload = defenseQuestions.map((q, idx) => ({
+				questionId: q.id,
+				question: q.question,
+				answer: defenseAnswers[idx] || '',
+			}));
+
+			const res = await fetch('/api/tools/architecture-defense', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ action: 'evaluate_defense', nodes, edges, answers: payload }),
+			});
+			const json = (await res.json()) as any;
+			if (json.success && json.evaluation) {
+				defenseEvaluation = json.evaluation;
+				defenseStep = 'result';
+				toast.success(`🎖️ Defense Selesai! Skor: ${json.evaluation.score}/100`);
+			} else {
+				toast.error('Gagal mengevaluasi defense.');
+				defenseStep = 'questions';
+			}
+		} catch (e) {
+			toast.error('Evaluasi defense gagal.');
+			defenseStep = 'questions';
+		} finally {
+			isDefenseLoading = false;
+		}
+	}
+
+	// 1-Click Starter Kit .zip Downloader (via JSZip)
+	async function downloadStarterKitZip() {
+		try {
+			const zip = new JSZip();
+
+			const readmeMd = `# ${nodes[0]?.label || 'Distributed System'} Starter Kit
+Generated by NextWork Architecture Canvas.
+
+## Components:
+${nodes.map((n) => `- [${n.type.toUpperCase()}] **${n.label}** (${n.provider})`).join('\n')}
+
+## Quickstart:
+\`\`\`bash
+# 1. Start local multi-container stack
+docker compose up -d
+
+# 2. Install dependencies & run app
+npm install
+npm run dev
+\`\`\`
+
+## Architecture Blueprint
+Lihat file \`architecture.svg\` terlampir di folder ini.
+`;
+
+			const packageJson = JSON.stringify(
+				{
+					name: 'nextwork-scaffold',
+					version: '1.0.0',
+					private: true,
+					scripts: {
+						dev: 'tsx watch src/index.ts',
+						build: 'tsc',
+						start: 'node dist/index.js'
+					},
+					dependencies: {
+						hono: '^4.0.0',
+						dotenv: '^16.4.5',
+					},
+					devDependencies: {
+						tsx: '^4.7.1',
+						typescript: '^5.4.0',
+						'@types/node': '^20.11.0'
+					}
+				},
+				null,
+				2
+			);
+
+			const serverIndexTs = `import { Hono } from 'hono';
+
+const app = new Hono();
+
+// Generated Service Endpoints for Architecture Nodes:
+${nodes
+	.map(
+		(n) => `// [${n.type.toUpperCase()}] ${n.label} (${n.provider})
+app.get('/api/${n.id.toLowerCase()}', (c) => {
+  return c.json({ service: '${n.label}', status: 'HEALTHY', provider: '${n.provider}' });
+});`
+	)
+	.join('\n\n')}
+
+app.get('/health', (c) => c.json({ status: 'ok', timestamp: new Date().toISOString() }));
+
+export default app;
+`;
+
+			const wranglerToml = `name = "nextwork-scaffold"
+main = "src/index.ts"
+compatibility_date = "2024-04-01"
+
+[vars]
+ENVIRONMENT = "production"
+
+# D1 Database Bindings
+[[d1_databases]]
+binding = "DB"
+database_name = "app_db"
+database_id = "your-d1-id"
+`;
+
+			const envExample = `PORT=3000
+NODE_ENV=development
+DATABASE_URL=postgresql://postgres:secret@localhost:5432/app_db
+REDIS_URL=redis://localhost:6379
+`;
+
+			zip.file('README.md', readmeMd);
+			zip.file('package.json', packageJson);
+			zip.file('docker-compose.yml', dockerComposeScaffold);
+			zip.file('wrangler.toml', wranglerToml);
+			zip.file('.env.example', envExample);
+			zip.folder('src')?.file('index.ts', serverIndexTs);
+
+			// Embed SVG diagram
+			const svgEl = document.getElementById('whiteboard-svg-canvas');
+			if (svgEl) {
+				const serializer = new XMLSerializer();
+				const svgStr = serializer.serializeToString(svgEl);
+				zip.file('architecture.svg', svgStr);
+			}
+
+			const content = await zip.generateAsync({ type: 'blob' });
+			const url = URL.createObjectURL(content);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = `nextwork-starter-kit-${Date.now()}.zip`;
+			a.click();
+			URL.revokeObjectURL(url);
+			toast.success('📦 Starter Kit (.zip) berhasil diunduh!');
+		} catch (e) {
+			toast.error('Gagal membuat file .zip');
+		}
+	}
 
 	// Security & Threat Audit Engine (CIS/OWASP)
 	let securityAuditFindings = $derived.by(() => {
@@ -706,7 +1074,6 @@
 		let newZoom = e.deltaY < 0 ? oldZoom * zoomFactor : oldZoom / zoomFactor;
 		newZoom = Math.min(Math.max(0.3, newZoom), 2.5);
 
-		// Zoom centered on cursor
 		const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
 		const mouseX = e.clientX - rect.left;
 		const mouseY = e.clientY - rect.top;
@@ -816,7 +1183,6 @@
 		}
 	}
 
-	// Node drag initiation
 	function startNodeDrag(e: MouseEvent, node: ArchNode) {
 		if (connectSourceId) {
 			startConnect(node.id);
@@ -834,7 +1200,6 @@
 		e.stopPropagation();
 	}
 
-	// Curve Connector Coordinates
 	function getConnectorPath(fromNode: ArchNode, toNode: ArchNode) {
 		const startX = fromNode.x + fromNode.width;
 		const startY = fromNode.y + fromNode.height / 2;
@@ -865,7 +1230,7 @@
 	}
 
 	// Mini-map radar calculation
-	const MINI_SCALE = 0.028; // 5000px canvas -> 140px width
+	const MINI_SCALE = 0.028;
 	let minimapCamera = $derived({
 		x: Math.max(0, (-panX / zoom) * MINI_SCALE),
 		y: Math.max(0, (-panY / zoom) * MINI_SCALE),
@@ -1175,6 +1540,27 @@
 				<span>{Object.keys(collabPeers).length + 1} Online</span>
 			</div>
 
+			<!-- Incident Drills Game Trigger -->
+			<button
+				type="button"
+				class="btn-top drill-btn"
+				class:pulsing={activeDrill !== null}
+				onclick={() => (showDrillsModal = true)}
+				title="Skenario Insiden & Drill Game SRE"
+			>
+				🚨 {activeDrill ? 'Drill Active' : 'SRE Drills'}
+			</button>
+
+			<!-- Cloud Cost & Carbon Estimator -->
+			<button
+				type="button"
+				class="btn-top"
+				onclick={() => (showCostModal = true)}
+				title="Estimasi biaya bulanan cloud & carbon footprint"
+			>
+				💰 Cost: ${cloudCostEstimate.cfTotal}/mo
+			</button>
+
 			<!-- Security Audit Trigger -->
 			<button
 				type="button"
@@ -1184,6 +1570,39 @@
 				title="Audit arsitektur sistem (CIS & OWASP)"
 			>
 				🛡️ Audit: Grade {securityGrade.grade}
+			</button>
+
+			<!-- AI Defense Oral Exam Trigger -->
+			<button
+				type="button"
+				class="btn-top defense-btn"
+				onclick={() => {
+					showDefenseModal = true;
+					defenseStep = 'intro';
+				}}
+				title="Uji pertahanan arsitektur bersama Principal Architect AI"
+			>
+				🎙️ Defend Topology
+			</button>
+
+			<!-- 1-Click Starter Kit .zip Generator -->
+			<button
+				type="button"
+				class="btn-top zip-btn"
+				onclick={downloadStarterKitZip}
+				title="Unduh starter kit proyek komplit (.zip) dengan Docker, TypeScript & README"
+			>
+				📦 Starter Kit (.zip)
+			</button>
+
+			<!-- 1-Click Shareable Link -->
+			<button
+				type="button"
+				class="btn-top"
+				onclick={copyShareableLink}
+				title="Salin link shareable arsitektur untuk dibagikan ke teman"
+			>
+				🔗 Share Link
 			</button>
 
 			<!-- AI Copilot Prompt Trigger -->
@@ -1229,6 +1648,25 @@
 			</button>
 		</div>
 	</header>
+
+	<!-- Urgent Active Incident Banner (PagerDuty Style) -->
+	{#if activeDrill}
+		<div class="incident-active-banner">
+			<div class="banner-left">
+				<span class="incident-flashing-dot"></span>
+				<span class="incident-tag">🚨 PAGERDUTY INCIDENT: {activeDrill.title}</span>
+				<span class="incident-brief">{activeDrill.brief}</span>
+			</div>
+			<div class="banner-right">
+				<button type="button" class="btn-verify-incident" onclick={verifyIncidentResolution}>
+					⚡ Verify & Mitigate Fix (+{activeDrill.rewardXp} XP)
+				</button>
+				<button type="button" class="btn-abort-incident" onclick={abortIncident}>
+					Abort Drill
+				</button>
+			</div>
+		</div>
+	{/if}
 
 	<!-- Main Sub-Toolbar / Tool Picker -->
 	<div class="sub-toolbar">
@@ -1973,6 +2411,230 @@
 		</div>
 	{/if}
 
+	<!-- Cloud Cost & Carbon Footprint Estimator Modal -->
+	{#if showCostModal}
+		<div class="modal-backdrop" onclick={() => (showCostModal = false)}>
+			<div class="modal-content cost-modal" onclick={(e) => e.stopPropagation()}>
+				<div class="modal-header">
+					<div class="ai-badge">💰 CLOUD FINOPS & GREEN ARCHITECTURE</div>
+					<h2>Live Cloud Cost & Carbon Footprint</h2>
+					<p>Kalkulasi estimasi pengeluaran bulanan dan jejak emisi karbon berdasarkan node arsitektur aktif.</p>
+				</div>
+
+				<div class="modal-body">
+					<!-- Top Stat Cards -->
+					<div class="cost-stat-cards">
+						<div class="cost-stat-card aws">
+							<span class="stat-provider">AWS Cloud Baseline</span>
+							<strong class="stat-amount">${cloudCostEstimate.awsTotal}<small>/bln</small></strong>
+							<span class="stat-sub">Termasuk ALB, NAT Gateway & Egress 800GB</span>
+						</div>
+						<div class="cost-stat-card cf">
+							<span class="stat-provider">Cloudflare Workers Stack</span>
+							<strong class="stat-amount">${cloudCostEstimate.cfTotal}<small>/bln</small></strong>
+							<span class="stat-sub">Zero-Egress Bandwidth + Distributed Edge</span>
+						</div>
+						<div class="cost-stat-card savings">
+							<span class="stat-provider">Hemat Biaya Bulanan</span>
+							<strong class="stat-amount green">-${cloudCostEstimate.monthlySavings}<small>/bln</small></strong>
+							<span class="stat-sub green">{cloudCostEstimate.savingsPercent}% Lebih Hemat & -{cloudCostEstimate.carbonSavedKg}kg CO2e</span>
+						</div>
+					</div>
+
+					<table class="cost-table">
+						<thead>
+							<tr>
+								<th>Komponen Topologi</th>
+								<th>AWS Equivalent</th>
+								<th>AWS Cost</th>
+								<th>Cloudflare Edge</th>
+								<th>CF Cost</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each nodes as n}
+								<tr>
+									<td><strong>{n.label}</strong> ({n.type.toUpperCase()})</td>
+									<td>{n.type === 'compute' ? 'AWS ECS Fargate' : n.type === 'database' ? (/cache/i.test(n.label) ? 'ElastiCache Redis' : 'RDS Multi-AZ') : n.type === 'queue' ? 'SQS FIFO' : n.type === 'storage' ? 'S3 Standard' : 'ALB Ingress'}</td>
+									<td class="num">${n.type === 'compute' ? '38.00' : n.type === 'database' ? (/cache/i.test(n.label) ? '48.00' : '115.00') : n.type === 'queue' ? '24.00' : n.type === 'storage' ? '18.00' : '22.50'}</td>
+									<td>{n.provider}</td>
+									<td class="num green">${n.type === 'compute' ? '1.50' : n.type === 'database' ? (/cache/i.test(n.label) ? '0.50' : '5.00') : n.type === 'queue' ? '0.40' : n.type === 'storage' ? '1.50' : '0.00'}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+
+				<div class="modal-footer">
+					<button type="button" class="btn-cancel" onclick={() => (showCostModal = false)}>
+						Tutup Estimasi
+					</button>
+				</div>
+			</div>
+		</div>
+	{/if}
+
+	<!-- SRE Incident Drills Game Modal -->
+	{#if showDrillsModal}
+		<div class="modal-backdrop" onclick={() => (showDrillsModal = false)}>
+			<div class="modal-content drills-modal" onclick={(e) => e.stopPropagation()}>
+				<div class="modal-header">
+					<div class="ai-badge">🚨 PAGERDUTY SRE GAME</div>
+					<h2>Interactive SRE Incident Drills</h2>
+					<p>Pilih skenario bencana infrastruktur. Modifikasi topologi sistem Anda untuk memulihkan status dan klaim XP.</p>
+				</div>
+
+				<div class="modal-body drills-list">
+					{#each INCIDENT_DRILLS as drill}
+						<div class="drill-card">
+							<div class="drill-header">
+								<span class="drill-badge">+{drill.rewardXp} XP</span>
+								<h4>{drill.title}</h4>
+							</div>
+							<p class="drill-brief">{drill.brief}</p>
+							<div class="drill-symptoms">
+								<span class="symp-label">Indikator Masalah:</span>
+								{#each drill.symptoms as s}
+									<span class="symp-tag">⚠️ {s}</span>
+								{/each}
+							</div>
+							<div class="drill-action-row">
+								<span class="drill-hint"><strong>Misi:</strong> {drill.hint}</span>
+								<button
+									type="button"
+									class="btn-trigger-drill"
+									onclick={() => triggerIncidentDrill(drill)}
+								>
+									🚨 Mulai Incident Drill
+								</button>
+							</div>
+						</div>
+					{/each}
+				</div>
+
+				<div class="modal-footer">
+					<button type="button" class="btn-cancel" onclick={() => (showDrillsModal = false)}>
+						Batal
+					</button>
+				</div>
+			</div>
+		</div>
+	{/if}
+
+	<!-- AI Principal Architect Defense Modal -->
+	{#if showDefenseModal}
+		<div class="modal-backdrop" onclick={() => (showDefenseModal = false)}>
+			<div class="modal-content defense-modal" onclick={(e) => e.stopPropagation()}>
+				<div class="modal-header">
+					<div class="ai-badge">🎙️ PRINCIPAL ARCHITECT ORAL EXAM</div>
+					<h2>Defend Your System Architecture</h2>
+					<p>Uji ketahanan arsitektur Anda di hadapan Principal Systems Architect AI.</p>
+				</div>
+
+				<div class="modal-body">
+					{#if defenseStep === 'intro'}
+						<div class="defense-intro-box">
+							<h4>Format Ujian Defense:</h4>
+							<p>Principal Architect akan memeriksa seluruh topologi node, kabel, dan latensi sistem Anda, kemudian mengajukan <strong>3 pertanyaan kritis</strong> seputar High Availability, Thundering Herd, dan Distributed Consistency.</p>
+							<ul>
+								<li>🎯 Evaluasi ketat berdasarkan standar engineering produksi</li>
+								<li>🧠 Jawaban dinilai berdasarkan mitigasi risiko nyata</li>
+								<li>🏆 Nilai kelulusan minimal 75/100 (+85 XP)</li>
+							</ul>
+							<div class="defense-launch-wrap">
+								<button
+									type="button"
+									class="btn-generate"
+									disabled={isDefenseLoading}
+									onclick={startDefenseExam}
+								>
+									{isDefenseLoading ? '⏳ AI Sedang Menganalisis Topologi...' : 'Mulai Ujian Defense →'}
+								</button>
+							</div>
+						</div>
+					{:else if defenseStep === 'questions'}
+						<div class="defense-questions-list">
+							{#each defenseQuestions as q, idx}
+								<div class="defense-q-card">
+									<div class="q-header">
+										<span class="q-badge">Q{idx + 1}: {q.category}</span>
+										<h4>{q.question}</h4>
+									</div>
+									<p class="q-hint">💡 Clue: {q.hint}</p>
+									<textarea
+										bind:value={defenseAnswers[idx]}
+										rows="3"
+										placeholder="Tulis strategi mitigasi arsitektur Anda di sini..."
+										class="inp-field"
+									></textarea>
+								</div>
+							{/each}
+						</div>
+					{:else if defenseStep === 'evaluating'}
+						<div class="evaluating-state">
+							<div class="eval-spinner"></div>
+							<h3>Principal Architect sedang menguji jawaban Anda...</h3>
+							<p>Mengevaluasi trade-off arsitektur, resilience boundary, dan disaster recovery plan.</p>
+						</div>
+					{:else if defenseStep === 'result' && defenseEvaluation}
+						<div class="defense-result-box">
+							<div class="result-score-header">
+								<div class="result-score-circle" class:pass={defenseEvaluation.score >= 75}>
+									<span class="score-val">{defenseEvaluation.score}</span>
+									<span class="score-max">/100</span>
+								</div>
+								<div class="result-title-group">
+									<span class="verdict-tag {defenseEvaluation.verdict.toLowerCase()}">
+										{defenseEvaluation.verdict === 'PASS' ? '✅ LULUS DEFENSE' : '⚠️ REVISI ARSITEKTUR'}
+									</span>
+									<h3>{defenseEvaluation.verdict === 'PASS' ? 'Arsitektur Terverifikasi Siap Produksi' : 'Diperlukan Penguatan Resiliensi'}</h3>
+									<span class="reward-xp-badge">+{defenseEvaluation.awardedXp} XP Diperoleh</span>
+								</div>
+							</div>
+
+							<p class="feedback-text">{defenseEvaluation.feedback}</p>
+
+							<div class="strengths-weaknesses">
+								<div class="sw-col">
+									<h5>Kelebihan Desain:</h5>
+									<ul>
+										{#each defenseEvaluation.strengths as s}
+											<li>✓ {s}</li>
+										{/each}
+									</ul>
+								</div>
+								<div class="sw-col">
+									<h5>Catatan Perbaikan:</h5>
+									<ul>
+										{#each defenseEvaluation.weaknesses as w}
+											<li>⚠️ {w}</li>
+										{/each}
+									</ul>
+								</div>
+							</div>
+						</div>
+					{/if}
+				</div>
+
+				<div class="modal-footer">
+					<button type="button" class="btn-cancel" onclick={() => (showDefenseModal = false)}>
+						Tutup
+					</button>
+					{#if defenseStep === 'questions'}
+						<button
+							type="button"
+							class="btn-generate"
+							disabled={isDefenseLoading}
+							onclick={submitDefenseExam}
+						>
+							{isDefenseLoading ? 'Submitting...' : 'Submit Jawaban Defense'}
+						</button>
+					{/if}
+				</div>
+			</div>
+		</div>
+	{/if}
+
 	<!-- Code Export Modal (Docker Compose, Pulumi, Terraform, Mermaid) -->
 	{#if showExportCodeModal}
 		<div class="modal-backdrop" onclick={() => (showExportCodeModal = false)}>
@@ -2145,7 +2807,7 @@
 		background: #ffffff;
 		border-bottom: 1px solid #ded8cc;
 		z-index: 50;
-		gap: 1rem;
+		gap: 0.75rem;
 	}
 
 	.brand-group {
@@ -2241,7 +2903,8 @@
 	.action-group {
 		display: flex;
 		align-items: center;
-		gap: 0.45rem;
+		gap: 0.4rem;
+		flex-wrap: wrap;
 	}
 
 	.collab-badge {
@@ -2278,6 +2941,30 @@
 		cursor: pointer;
 	}
 
+	.btn-top.drill-btn {
+		background: #fee2e2;
+		color: #a63d40;
+		border-color: #fca5a5;
+		font-weight: 700;
+	}
+	.btn-top.drill-btn.pulsing {
+		animation: pulse 1s infinite;
+	}
+
+	.btn-top.zip-btn {
+		background: #f0fdf4;
+		color: #2d7a4f;
+		border-color: #86efac;
+		font-weight: 700;
+	}
+
+	.btn-top.defense-btn {
+		background: #f5f3ff;
+		color: #7c3aed;
+		border-color: #c4b5fd;
+		font-weight: 700;
+	}
+
 	.btn-ai-prompt {
 		font-size: 0.82rem;
 		font-weight: 700;
@@ -2293,14 +2980,15 @@
 	}
 
 	.btn-top {
-		font-size: 0.82rem;
+		font-size: 0.8rem;
 		font-weight: 600;
-		padding: 0.4rem 0.65rem;
+		padding: 0.35rem 0.6rem;
 		border: 1px solid #ded8cc;
 		background: #ffffff;
 		border-radius: 4px;
 		color: #1e3a5f;
 		cursor: pointer;
+		white-space: nowrap;
 	}
 	.btn-top:hover {
 		background: #f8f6f1;
@@ -2318,6 +3006,65 @@
 	}
 	.btn-launch-lab:hover {
 		background: #152942;
+	}
+
+	/* Incident Active Banner */
+	.incident-active-banner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		background: #fee2e2;
+		border-bottom: 2px solid #a63d40;
+		padding: 0.5rem 1.25rem;
+		z-index: 45;
+		gap: 1rem;
+	}
+	.banner-left {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.incident-flashing-dot {
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: #a63d40;
+		animation: pulse 0.8s infinite;
+	}
+	.incident-tag {
+		font-size: 0.8rem;
+		font-weight: 800;
+		color: #a63d40;
+	}
+	.incident-brief {
+		font-size: 0.78rem;
+		color: #7f1d1d;
+	}
+	.banner-right {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.btn-verify-incident {
+		font-size: 0.78rem;
+		font-weight: 800;
+		padding: 0.35rem 0.75rem;
+		background: #2d7a4f;
+		color: #ffffff;
+		border: none;
+		border-radius: 4px;
+		cursor: pointer;
+	}
+	.btn-verify-incident:hover {
+		background: #246340;
+	}
+	.btn-abort-incident {
+		font-size: 0.75rem;
+		padding: 0.35rem 0.65rem;
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		border-radius: 4px;
+		cursor: pointer;
 	}
 
 	/* Sub-toolbar */
@@ -2983,8 +3730,11 @@
 	}
 
 	.modal-content.sec-modal,
-	.modal-content.code-modal {
-		width: 720px;
+	.modal-content.code-modal,
+	.modal-content.cost-modal,
+	.modal-content.drills-modal,
+	.modal-content.defense-modal {
+		width: 760px;
 		max-height: 85vh;
 		display: flex;
 		flex-direction: column;
@@ -3103,6 +3853,333 @@
 	}
 	.btn-autofix:hover {
 		background: #152942;
+	}
+
+	/* Cost & Carbon Styles */
+	.cost-stat-cards {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 0.75rem;
+		margin-bottom: 1rem;
+	}
+	.cost-stat-card {
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 0.75rem;
+		background: #ffffff;
+		display: flex;
+		flex-direction: column;
+	}
+	.cost-stat-card.savings {
+		background: #f0fdf4;
+		border-color: #86efac;
+	}
+	.stat-provider {
+		font-size: 0.7rem;
+		font-weight: 700;
+		color: #64748b;
+	}
+	.stat-amount {
+		font-size: 1.3rem;
+		font-weight: 800;
+		color: #1e3a5f;
+		margin: 0.2rem 0;
+	}
+	.stat-amount.green {
+		color: #2d7a4f;
+	}
+	.stat-amount small {
+		font-size: 0.75rem;
+		font-weight: 500;
+		color: #64748b;
+	}
+	.stat-sub {
+		font-size: 0.68rem;
+		color: #64748b;
+	}
+	.stat-sub.green {
+		color: #2d7a4f;
+		font-weight: 700;
+	}
+
+	.cost-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.8rem;
+		margin-top: 0.5rem;
+	}
+	.cost-table th {
+		background: #f1ede4;
+		padding: 0.45rem 0.6rem;
+		text-align: left;
+		border: 1px solid #ded8cc;
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: #1e3a5f;
+	}
+	.cost-table td {
+		padding: 0.45rem 0.6rem;
+		border: 1px solid #ded8cc;
+	}
+	.cost-table td.num {
+		text-align: right;
+		font-family: monospace;
+	}
+	.cost-table td.green {
+		color: #2d7a4f;
+		font-weight: 700;
+	}
+
+	/* Drills List */
+	.drills-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+		overflow-y: auto;
+		max-height: 55vh;
+	}
+	.drill-card {
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 0.85rem;
+		background: #ffffff;
+	}
+	.drill-header {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.35rem;
+	}
+	.drill-badge {
+		font-size: 0.68rem;
+		font-weight: 800;
+		padding: 0.15rem 0.45rem;
+		background: #dcfce7;
+		color: #2d7a4f;
+		border-radius: 4px;
+	}
+	.drill-header h4 {
+		margin: 0;
+		font-size: 0.95rem;
+		font-weight: 700;
+	}
+	.drill-brief {
+		font-size: 0.8rem;
+		color: #334155;
+		margin: 0 0 0.5rem 0;
+	}
+	.drill-symptoms {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		align-items: center;
+		margin-bottom: 0.6rem;
+	}
+	.symp-label {
+		font-size: 0.7rem;
+		font-weight: 700;
+		color: #64748b;
+	}
+	.symp-tag {
+		font-size: 0.68rem;
+		background: #fee2e2;
+		color: #a63d40;
+		padding: 0.15rem 0.4rem;
+		border-radius: 3px;
+	}
+	.drill-action-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		border-top: 1px dashed #ded8cc;
+		padding-top: 0.5rem;
+		gap: 0.5rem;
+	}
+	.drill-hint {
+		font-size: 0.75rem;
+		color: #475569;
+	}
+	.btn-trigger-drill {
+		font-size: 0.78rem;
+		font-weight: 800;
+		padding: 0.35rem 0.75rem;
+		background: #a63d40;
+		color: #ffffff;
+		border: none;
+		border-radius: 4px;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	/* Defense Modal Styles */
+	.defense-intro-box {
+		padding: 1rem;
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+	}
+	.defense-intro-box h4 {
+		margin: 0 0 0.5rem 0;
+		color: #1e3a5f;
+	}
+	.defense-intro-box p {
+		font-size: 0.85rem;
+		line-height: 1.5;
+		margin: 0 0 0.75rem 0;
+	}
+	.defense-intro-box ul {
+		margin: 0 0 1.25rem 1.25rem;
+		font-size: 0.82rem;
+		color: #334155;
+	}
+	.defense-launch-wrap {
+		display: flex;
+		justify-content: center;
+	}
+
+	.defense-questions-list {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		overflow-y: auto;
+		max-height: 55vh;
+	}
+	.defense-q-card {
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 0.85rem;
+		background: #ffffff;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+	.q-header {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+	}
+	.q-badge {
+		font-size: 0.65rem;
+		font-weight: 800;
+		color: #7c3aed;
+		text-transform: uppercase;
+	}
+	.q-header h4 {
+		margin: 0;
+		font-size: 0.9rem;
+		color: #1e3a5f;
+	}
+	.q-hint {
+		font-size: 0.72rem;
+		color: #64748b;
+		margin: 0;
+	}
+
+	.evaluating-state {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: 3rem 1rem;
+		text-align: center;
+	}
+	.eval-spinner {
+		width: 36px;
+		height: 36px;
+		border: 3px solid #e2e8f0;
+		border-top-color: #1e3a5f;
+		border-radius: 50%;
+		animation: spin 0.8s linear infinite;
+		margin-bottom: 1rem;
+	}
+	@keyframes spin {
+		to { transform: rotate(360deg); }
+	}
+
+	.defense-result-box {
+		padding: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+	.result-score-header {
+		display: flex;
+		align-items: center;
+		gap: 1.25rem;
+	}
+	.result-score-circle {
+		width: 72px;
+		height: 72px;
+		border-radius: 50%;
+		border: 4px solid #a63d40;
+		background: #fee2e2;
+		color: #a63d40;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		font-weight: 800;
+	}
+	.result-score-circle.pass {
+		border-color: #2d7a4f;
+		background: #dcfce7;
+		color: #2d7a4f;
+	}
+	.score-val {
+		font-size: 1.4rem;
+		line-height: 1;
+	}
+	.score-max {
+		font-size: 0.65rem;
+		color: #64748b;
+	}
+	.verdict-tag {
+		font-size: 0.72rem;
+		font-weight: 800;
+		padding: 0.15rem 0.5rem;
+		border-radius: 4px;
+		display: inline-block;
+		margin-bottom: 0.2rem;
+	}
+	.verdict-tag.pass {
+		background: #dcfce7;
+		color: #2d7a4f;
+	}
+	.verdict-tag.conditional,
+	.verdict-tag.reject {
+		background: #fee2e2;
+		color: #a63d40;
+	}
+	.reward-xp-badge {
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: #b45309;
+		background: #fef3c7;
+		padding: 0.15rem 0.45rem;
+		border-radius: 3px;
+		display: inline-block;
+	}
+	.feedback-text {
+		font-size: 0.85rem;
+		line-height: 1.5;
+		color: #334155;
+		margin: 0;
+	}
+	.strengths-weaknesses {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 1rem;
+	}
+	.sw-col h5 {
+		margin: 0 0 0.35rem 0;
+		font-size: 0.8rem;
+		color: #1e3a5f;
+	}
+	.sw-col ul {
+		margin: 0;
+		padding-left: 1.1rem;
+		font-size: 0.75rem;
+		color: #475569;
 	}
 
 	/* Code Exporter Tabs & Box */

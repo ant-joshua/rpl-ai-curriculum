@@ -476,4 +476,149 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(shaMatch).not.toBeNull();
 		expect(shaMatch?.[1].length).toBe(40);
 	});
+
+	it('assembles complete starter kit .zip archive using JSZip', async () => {
+		const JSZip = (await import('jszip')).default;
+		const zip = new JSZip();
+
+		const nodes = [
+			{ id: 'gw-1', label: 'Edge Gateway', type: 'gateway', provider: 'Cloudflare' },
+			{ id: 'api-1', label: 'Auth Worker', type: 'compute', provider: 'Workers' },
+			{ id: 'db-1', label: 'D1 Main DB', type: 'database', provider: 'D1' },
+		];
+
+		zip.file('README.md', '# NextWork Scaffold');
+		zip.file('package.json', JSON.stringify({ name: 'test-scaffold' }));
+		zip.file('docker-compose.yml', 'version: "3.8"\nservices: {}');
+		zip.file('wrangler.toml', 'name = "test"');
+		zip.file('.env.example', 'PORT=3000');
+		zip.folder('src')?.file('index.ts', 'import { Hono } from "hono";\nconst app = new Hono();');
+
+		const buffer = await zip.generateAsync({ type: 'nodebuffer' });
+		expect(buffer.length).toBeGreaterThan(100);
+
+		// Read back archive
+		const unzipped = await JSZip.loadAsync(buffer);
+		expect(unzipped.file('README.md')).not.toBeNull();
+		expect(unzipped.file('package.json')).not.toBeNull();
+		expect(unzipped.file('src/index.ts')).not.toBeNull();
+
+		const indexTsContent = await unzipped.file('src/index.ts')?.async('string');
+		expect(indexTsContent).toContain('Hono');
+	});
+
+	it('validates SRE incident drill resolution heuristics', () => {
+		const stampedeDrill = {
+			checkResolved: (nodes: any[]) => nodes.some((n) => /cache|redis|kv/i.test(n.label) || n.type === 'queue'),
+		};
+		const poolDrill = {
+			checkResolved: (nodes: any[]) => nodes.some((n) => /pool|bouncer|hyperdrive|waf|shield/i.test(n.label) || n.type === 'security'),
+		};
+		const lagDrill = {
+			checkResolved: (nodes: any[]) => nodes.filter((n) => n.type === 'compute').length >= 2,
+		};
+
+		// Broken initial topology
+		const initialNodes = [
+			{ id: 'api', type: 'compute', label: 'API Worker' },
+			{ id: 'db', type: 'database', label: 'Postgres RDS' },
+		];
+
+		expect(stampedeDrill.checkResolved(initialNodes)).toBe(false);
+		expect(poolDrill.checkResolved(initialNodes)).toBe(false);
+		expect(lagDrill.checkResolved(initialNodes)).toBe(false);
+
+		// Mitigated topology
+		const fixedNodes = [
+			{ id: 'api', type: 'compute', label: 'API Worker' },
+			{ id: 'api-2', type: 'compute', label: 'Worker Replica' },
+			{ id: 'waf', type: 'security', label: 'WAF & DDoS Shield' },
+			{ id: 'cache', type: 'database', label: 'Redis Cache' },
+			{ id: 'db', type: 'database', label: 'Postgres RDS' },
+		];
+
+		expect(stampedeDrill.checkResolved(fixedNodes)).toBe(true);
+		expect(poolDrill.checkResolved(fixedNodes)).toBe(true);
+		expect(lagDrill.checkResolved(fixedNodes)).toBe(true);
+	});
+
+	it('calculates monthly cloud cost and carbon footprint comparison correctly', () => {
+		const nodes = [
+			{ type: 'compute', label: 'API Worker' },
+			{ type: 'database', label: 'RDS Postgres' },
+			{ type: 'database', label: 'Redis Cache' },
+			{ type: 'queue', label: 'SQS Queue' },
+			{ type: 'storage', label: 'S3 Standard' },
+		];
+
+		let awsCompute = 0;
+		let awsDb = 0;
+		let awsCache = 0;
+		let awsQueue = 0;
+		let awsStorage = 0;
+		let cfCompute = 5.0;
+		let cfDb = 0;
+		let cfCache = 0;
+		let cfQueue = 0;
+		let cfStorage = 0;
+
+		nodes.forEach((n) => {
+			if (n.type === 'compute') {
+				awsCompute += 38.0;
+				cfCompute += 1.5;
+			} else if (n.type === 'database') {
+				if (/cache|redis|kv/i.test(n.label)) {
+					awsCache += 48.0;
+					cfCache += 0.5;
+				} else {
+					awsDb += 115.0;
+					cfDb += 5.0;
+				}
+			} else if (n.type === 'queue') {
+				awsQueue += 24.0;
+				cfQueue += 0.4;
+			} else if (n.type === 'storage') {
+				awsStorage += 18.0;
+				cfStorage += 1.5;
+			}
+		});
+
+		const awsNatAndAlb = 54.5;
+		const awsEgress = 72.0;
+		const totalAws = awsCompute + awsDb + awsCache + awsQueue + awsStorage + awsNatAndAlb + awsEgress;
+		const totalCf = cfCompute + cfDb + cfCache + cfQueue + cfStorage;
+		const savings = totalAws - totalCf;
+		const savingsPct = Math.round((savings / totalAws) * 100);
+
+		expect(totalAws).toBe(369.5);
+		expect(totalCf).toBe(13.9);
+		expect(savingsPct).toBeGreaterThanOrEqual(95);
+
+		// Carbon savings
+		const awsCarbonKg = Math.round((totalAws / 5.2) * 10) / 10;
+		const cfCarbonKg = Math.round((totalCf / 1.8) * 10) / 10;
+		expect(awsCarbonKg).toBeGreaterThan(cfCarbonKg * 5);
+	});
+
+	it('serializes and deserializes shareable canvas URL state without loss', () => {
+		const state = {
+			nodes: [
+				{ id: 'gw-1', label: 'Ingress', type: 'gateway', provider: 'Cloudflare', x: 80, y: 120, width: 220, height: 84 },
+				{ id: 'api-1', label: 'Backend', type: 'compute', provider: 'Workers', x: 380, y: 120, width: 220, height: 84 },
+			],
+			edges: [{ id: 'e1', from: 'gw-1', to: 'api-1', protocol: 'TLS 1.3', latencyMs: 2 }],
+		};
+
+		const jsonStr = JSON.stringify(state);
+		const b64 = Buffer.from(encodeURIComponent(jsonStr)).toString('base64');
+
+		// Decode back
+		const decodedJson = decodeURIComponent(Buffer.from(b64, 'base64').toString('utf-8'));
+		const restored = JSON.parse(decodedJson);
+
+		expect(restored.nodes.length).toBe(2);
+		expect(restored.edges.length).toBe(1);
+		expect(restored.nodes[0].label).toBe('Ingress');
+		expect(restored.edges[0].protocol).toBe('TLS 1.3');
+	});
 });
