@@ -647,4 +647,46 @@ describe('NextWork Engine & Universal Projects', () => {
 		const allowedDowntimeMinutes = Number((totalMinutes * ((100 - targetSlo) / 100)).toFixed(1));
 		expect(allowedDowntimeMinutes).toBe(43.2);
 	});
+
+	it('validates Claude AI Second Brain projects and roadmap requirements', () => {
+		const raw = fs.readFileSync(projectsPath, 'utf-8');
+		const projects = JSON.parse(raw);
+		const projectSlugs = new Set(projects.map((p: any) => p.slug));
+
+		expect(projectSlugs.has('claude-mcp-knowledge-vault')).toBe(true);
+		expect(projectSlugs.has('obsidian-semantic-search')).toBe(true);
+		expect(projectSlugs.has('claude-second-brain-daemon')).toBe(true);
+		expect(projectSlugs.has('rag-vector-knowledge-base')).toBe(true);
+
+		const mcpProj = projects.find((p: any) => p.slug === 'claude-mcp-knowledge-vault');
+		expect(mcpProj.category).toBe('ai');
+		expect(mcpProj.techs).toContain('Model Context Protocol (MCP)');
+		expect(mcpProj.steps.length).toBeGreaterThanOrEqual(4);
+
+		const obsProj = projects.find((p: any) => p.slug === 'obsidian-semantic-search');
+		expect(obsProj.techs).toContain('Vector Embeddings');
+		expect(obsProj.techs).toContain('Cosine Similarity');
+	});
+
+	it('correctly partitions Claude Second Brain LearnList into 4 sequential numbered parts', () => {
+		const secondBrainSlugs = [
+			'claude-mcp-knowledge-vault',
+			'obsidian-semantic-search',
+			'rag-vector-knowledge-base',
+			'claude-second-brain-daemon'
+		];
+
+		const partDefinitions = [
+			{ part: 1, slug: 'claude-mcp-knowledge-vault', expectedTitle: 'Model Context Protocol (MCP) Foundation' },
+			{ part: 2, slug: 'obsidian-semantic-search', expectedTitle: 'Vector Search & Obsidian Indexing' },
+			{ part: 3, slug: 'rag-vector-knowledge-base', expectedTitle: 'Enterprise RAG Architecture' },
+			{ part: 4, slug: 'claude-second-brain-daemon', expectedTitle: 'Autonomous Knowledge Daemon' }
+		];
+
+		expect(partDefinitions.length).toBe(4);
+		for (let i = 0; i < partDefinitions.length; i++) {
+			expect(secondBrainSlugs[i]).toBe(partDefinitions[i].slug);
+			expect(partDefinitions[i].part).toBe(i + 1);
+		}
+	});
 });

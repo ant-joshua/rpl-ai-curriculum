@@ -59,6 +59,7 @@
 	});
 
 	const secondaryTools = [
+		{ href: '/explore/learnlists', icon: 'compass', label: 'Explore LearnLists' },
 		{ href: '/whiteboard', icon: 'layers', label: 'Whiteboard & Simulator' },
 		{ href: '/create', icon: 'sparkles', label: 'AI Lab Builder' },
 		{ href: '/ai-course', icon: 'graduation-cap', label: 'AI Course (21 Modul)' },
