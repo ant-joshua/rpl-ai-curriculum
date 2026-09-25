@@ -124,9 +124,9 @@ export async function POST({
 				await NotificationRepository.createNotification(platform as any, {
 					tenant_id: 'default',
 					user_id: doc.user_id,
-					type: 'pow_review',
-					title: `⭐ Review Rubrik 3-Sumbu Baru Masuk (${avgRating}★)`,
-					body: `${reviewerName} telah mengevaluasi dokumen teknis #${docId}: "${feedback.trim().slice(0, 90)}..."`,
+					type: 'system',
+					title: `⭐ Review Rubrik Baru Masuk (${avgScore}★)`,
+					body: `${reviewerName} memberikan evaluasi 3-sumbu pada Proof of Work #${docId}: "${feedback.trim().slice(0, 90)}..."`,
 					reference_type: 'pow_review',
 					reference_id: docId,
 					channel: 'in_app',

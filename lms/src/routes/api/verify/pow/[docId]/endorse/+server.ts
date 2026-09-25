@@ -82,9 +82,9 @@ export async function POST({
 					await NotificationRepository.createNotification(platform as any, {
 						tenant_id: 'default',
 						user_id: doc.user_id,
-						type: 'pow_endorsement',
+						type: 'system',
 						title: '🎉 Rekan mendukung Proof of Work Anda',
-						body: `Seorang rekan pengembang telah memberikan endorsement pada dokumen teknis #${docId}.`,
+						body: `Seorang peer telah memberikan endorsement pada dokumen teknis #${docId}.`,
 						reference_type: 'pow_document',
 						reference_id: docId,
 						channel: 'in_app',

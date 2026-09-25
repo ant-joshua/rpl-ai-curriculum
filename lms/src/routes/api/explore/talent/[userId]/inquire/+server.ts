@@ -74,7 +74,7 @@ export async function POST({
 			await NotificationRepository.createNotification(platform as any, {
 				tenant_id: 'default',
 				user_id: candidate.id,
-				type: 'recruiter_inquiry',
+				type: 'system',
 				title: `💼 Peluang Baru: ${companyName.trim()} (${targetRole.trim()})`,
 				body: `${recruiterName.trim()} dari ${companyName.trim()} mengundang Anda untuk diskusi peluang posisi ${targetRole.trim()}. Hubungi: ${recruiterEmail.trim()}`,
 				reference_type: 'recruiter_inquiry',
