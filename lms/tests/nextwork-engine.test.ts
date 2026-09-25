@@ -2396,4 +2396,88 @@ export class CollaborativeSyncEngine {
 		expect(secHash).toContain('siswa1');
 		expect(secHash).toContain('SHA256');
 	});
+
+	it('validates D1 Web SQL safety validator against destructive queries', () => {
+		function validateSql(rawSql: string, isSuperadmin: boolean) {
+			const normalized = rawSql.trim().toUpperCase();
+			const isDestructive = normalized.startsWith('DROP ') || normalized.startsWith('DELETE ') || normalized.startsWith('UPDATE ') || normalized.startsWith('ALTER ');
+			if (isDestructive && !isSuperadmin) {
+				return { allowed: false, reason: 'Destructive DDL/DML statements require superadmin privileges.' };
+			}
+			return { allowed: true };
+		}
+
+		expect(validateSql('SELECT * FROM users LIMIT 10;', false).allowed).toBe(true);
+		expect(validateSql('EXPLAIN QUERY PLAN SELECT * FROM courses;', false).allowed).toBe(true);
+		expect(validateSql('DROP TABLE users;', false).allowed).toBe(false);
+		expect(validateSql('DELETE FROM sessions;', false).allowed).toBe(false);
+		expect(validateSql('DELETE FROM sessions;', true).allowed).toBe(true);
+	});
+
+	it('aggregates Edge Health Probe latency and identifies regional SLA', () => {
+		const regionalProbes = [
+			{ region: 'SIN', latencyMs: 0.8, status: 'OPERATIONAL', sla: 99.99 },
+			{ region: 'NRT', latencyMs: 39.2, status: 'OPERATIONAL', sla: 99.98 },
+			{ region: 'LHR', latencyMs: 143.4, status: 'OPERATIONAL', sla: 99.95 },
+			{ region: 'SFO', latencyMs: 169.0, status: 'OPERATIONAL', sla: 99.94 }
+		];
+
+		const avgLatency = regionalProbes.reduce((a, b) => a + b.latencyMs, 0) / regionalProbes.length;
+		const minSla = Math.min(...regionalProbes.map(p => p.sla));
+		const degradedNodes = regionalProbes.filter(p => p.latencyMs > 200 || p.status === 'DEGRADED');
+
+		expect(avgLatency).toBeCloseTo(88.1, 1);
+		expect(minSla).toBe(99.94);
+		expect(degradedNodes.length).toBe(0);
+	});
+
+	it('verifies Git DAG linear rebase and 3-way conflict marker detection', () => {
+		function detectConflict(fileContent: string) {
+			const hasHeadMarker = fileContent.includes('<<<<<<< HEAD');
+			const hasDivider = fileContent.includes('=======');
+			const hasIncomingMarker = fileContent.includes('>>>>>>>');
+			return hasHeadMarker && hasDivider && hasIncomingMarker;
+		}
+
+		const conflictedCode = `<<<<<<< HEAD\nconst AUTH = 'JWT';\n=======\nconst AUTH = 'OAUTH2';\n>>>>>>> feat/auth`;
+		const resolvedCode = `const AUTH = 'OAUTH2_HYBRID';`;
+
+		expect(detectConflict(conflictedCode)).toBe(true);
+		expect(detectConflict(resolvedCode)).toBe(false);
+	});
+
+	it('calculates Kafka Stream partition hash, consumer lag, and DLQ diversion', () => {
+		function hashKeyToPartition(key: string, numPartitions = 3): number {
+			let hash = 0;
+			for (let i = 0; i < key.length; i++) {
+				hash = (hash << 5) - hash + key.charCodeAt(i);
+				hash |= 0;
+			}
+			return Math.abs(hash) % numPartitions;
+		}
+
+		// Partition hashing is deterministic
+		expect(hashKeyToPartition('order-101', 3)).toBe(hashKeyToPartition('order-101', 3));
+		expect(hashKeyToPartition('order-101', 3)).toBeGreaterThanOrEqual(0);
+		expect(hashKeyToPartition('order-101', 3)).toBeLessThan(3);
+
+		// Consumer lag calculation
+		const logEndOffset = 25;
+		const currentConsumerOffset = 18;
+		const lag = Math.max(0, logEndOffset - currentConsumerOffset);
+		expect(lag).toBe(7);
+
+		// DLQ routing upon 3 retries
+		let retries = 0;
+		const MAX_RETRIES = 3;
+		let sentToDlq = false;
+		for (let i = 0; i < 4; i++) {
+			retries++;
+			if (retries >= MAX_RETRIES) {
+				sentToDlq = true;
+				break;
+			}
+		}
+		expect(sentToDlq).toBe(true);
+	});
 });

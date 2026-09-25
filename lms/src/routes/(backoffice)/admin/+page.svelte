@@ -112,12 +112,13 @@
 			title: 'Platform, Tenant & Keamanan',
 			icon: '🛡️',
 			links: [
+				{ href: '/admin/database', label: 'D1 Web SQL Console', desc: 'Query SQL & schema explorer' },
+				{ href: '/admin/health-probes', label: 'Edge Probes & Uptime', desc: 'Multi-region SLA telemetry' },
 				{ href: '/admin/users', label: 'Manajemen Pengguna', desc: 'Role & akun terdaftar' },
 				{ href: '/admin/tenants', label: 'Multi-Tenant Instansi', desc: 'Sekolah & kampus rekanan' },
 				{ href: '/admin/enrollments', label: 'Pendaftaran Siswa', desc: 'Approval & enrollment' },
 				{ href: '/admin/activity-logs', label: 'Audit Activity Log', desc: 'Rekam jejak aksi user' },
-				{ href: '/admin/error-logs', label: 'Error & Exception Logs', desc: 'Tracing bug runtime' },
-				{ href: '/admin/system', label: 'Health & System Info', desc: 'Info Cloudflare Workers' }
+				{ href: '/admin/error-logs', label: 'Error & Exception Logs', desc: 'Tracing bug runtime' }
 			]
 		},
 		{
@@ -173,6 +174,12 @@
 		</div>
 
 		<div class="header-actions">
+			<a href="/admin/database" class="btn-tool mono">
+				🗄️ SQL Console
+			</a>
+			<a href="/admin/health-probes" class="btn-tool mono">
+				📡 Edge Probes
+			</a>
 			<button type="button" class="btn-tool" onclick={loadOverview}>
 				🔄 Refresh
 			</button>
