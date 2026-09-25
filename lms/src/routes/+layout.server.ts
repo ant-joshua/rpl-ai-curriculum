@@ -44,7 +44,10 @@ const PUBLIC_PREFIXES = [
 	'/whiteboard',
 	'/playground',
 	'/t/',
-	'/embed'
+	'/embed',
+	'/jobs',
+	'/lobby',
+	'/tools/edge-bench'
 ];
 
 function isPublicPath(pathname: string): boolean {

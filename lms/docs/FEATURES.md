@@ -216,6 +216,10 @@
 | FE-1823 | Recruiter Direct Response & Candidate Inquiries Reply | ✅ | `api/my/inquiries/[id]/reply`, `my/dashboard` | Candidate in-app direct response modal with quick templates and atomic status transition to `contacted` |
 | FE-1824 | Embeddable Talent & Proof of Work Widget | ✅ | `embed/talent/[username]`, `portfolio/[username]` | Zero-chrome Academic Flat iframe embed widget for student blogs and personal portfolios with 1-click iframe code generator |
 | FE-1825 | 1-Click Track Syllabus & Reimbursement PDF Exporter | ✅ | `explore/learnlists/[slug]` | Formal corporate L&D training budget reimbursement proposal & curriculum syllabus generator with executive sign-off block & `@media print` styling |
+| FE-1826 | Recruiter Direct Job Board & 1-Click PoW Application | ✅ | `jobs`, `api/jobs`, `api/jobs/[id]/apply` | High-signal engineering job board with 1-click PoW application verifying defense scores against job criteria |
+| FE-1827 | Automated GitHub Webhook Ingest & Commit Verification | ✅ | `api/webhooks/github/commit` | Real-time HMAC-SHA256 GitHub push webhook ingestion awarding XP for verified architecture artifacts |
+| FE-1828 | Live Edge Network Benchmark Lab | ✅ | `tools/edge-bench`, `api/bench/ping` | Real-time HTTP/3 vs HTTP/2 RTT, jitter, and throughput benchmark with cryptographically hashed proof exporter |
+| FE-1829 | Engineering Team & Pair Programming Lobby | ✅ | `lobby`, `api/lobby`, `api/lobby/[id]/join` | Peer-to-peer study and coding room dispatcher with instant whiteboard integration and partner notifications |
 
 ---
 

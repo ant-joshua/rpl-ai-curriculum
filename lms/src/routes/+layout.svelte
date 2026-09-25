@@ -60,6 +60,9 @@
 	});
 
 	const secondaryTools = [
+		{ href: '/jobs', icon: 'briefcase', label: 'Bursa Kerja (PoW)' },
+		{ href: '/lobby', icon: 'users', label: 'Pair Programming Lobby' },
+		{ href: '/tools/edge-bench', icon: 'zap', label: 'Edge Benchmark Lab' },
 		{ href: '/tracks/missions', icon: 'check-square', label: 'Daily Mission Hub' },
 		{ href: '/explore/learnlists', icon: 'compass', label: 'Explore LearnLists' },
 		{ href: '/whiteboard', icon: 'layers', label: 'Whiteboard & Simulator' },
