@@ -60,6 +60,12 @@
 		const text = encodeURIComponent(`I earned the ${cert.trackTitle} Specialization Certificate on @NextWork!\n\nVerified Certificate ID: ${cert.certificateId}\n`);
 		window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, '_blank', 'width=600,height=400');
 	}
+
+	function copyMarkdownBadge() {
+		const badgeMarkdown = `[![NextWork Certified: ${cert?.trackTitle || 'Track'}](${window.location.origin}/api/badge/cert/${data.certificateId})](${window.location.href})`;
+		navigator.clipboard.writeText(badgeMarkdown);
+		toast.success('Markdown badge untuk GitHub README berhasil disalin!');
+	}
 </script>
 
 <svelte:head>
@@ -83,6 +89,9 @@
 			← Kembali ke Katalog Proyek & Tracks
 		</a>
 		<div class="cert-actions">
+			<button class="btn-action" onclick={copyMarkdownBadge} title="Salin badge markdown untuk ditaruh di README GitHub">
+				📋 GitHub Badge
+			</button>
 			<button class="btn-action" onclick={addLinkedInCertification} title="Add directly to your LinkedIn profile Licenses & Certifications">
 				💼 Add to LinkedIn Profile
 			</button>

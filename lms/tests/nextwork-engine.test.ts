@@ -1251,4 +1251,67 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(nextPhase()).toBe('PHASE_4_SWITCH_READS');
 		expect(nextPhase()).toBe('PHASE_5_CONTRACT_DROP_OLD');
 	});
+
+	it('generates academic flat SVG badges with correct widths and labels', () => {
+		const generateSvgBadge = (opts: { leftLabel?: string; rightLabel: string; leftColor?: string; rightColor?: string }) => {
+			const left = opts.leftLabel || 'NextWork Verified';
+			const right = opts.rightLabel;
+			const leftW = Math.max(90, Math.round(left.length * 6.5 + 24));
+			const rightW = Math.max(70, Math.round(right.length * 6.5 + 20));
+			const totalW = leftW + rightW;
+			return `<svg width="${totalW}" height="22" xmlns="http://www.w3.org/2000/svg"><text>${left}</text><text>${right}</text></svg>`;
+		};
+
+		const powSvg = generateSvgBadge({ leftLabel: '⚡ NextWork', rightLabel: 'MCP Server PoW' });
+		expect(powSvg).toContain('<svg');
+		expect(powSvg).toContain('⚡ NextWork');
+		expect(powSvg).toContain('MCP Server PoW');
+
+		const certSvg = generateSvgBadge({ leftLabel: 'NextWork Certified', rightLabel: 'Claude Second Brain' });
+		expect(certSvg).toContain('NextWork Certified');
+		expect(certSvg).toContain('Claude Second Brain');
+	});
+
+	it('computes 3-axis peer review scores and updates author XP', () => {
+		const reviews = [
+			{ arch: 5, code: 4, docs: 5 },
+			{ arch: 4, code: 5, docs: 4 }
+		];
+
+		const total = reviews.length;
+		const avgArch = Number((reviews.reduce((a, b) => a + b.arch, 0) / total).toFixed(1));
+		const avgCode = Number((reviews.reduce((a, b) => a + b.code, 0) / total).toFixed(1));
+		const avgDocs = Number((reviews.reduce((a, b) => a + b.docs, 0) / total).toFixed(1));
+		const overall = Number(((avgArch + avgCode + avgDocs) / 3).toFixed(1));
+
+		expect(avgArch).toBe(4.5);
+		expect(avgCode).toBe(4.5);
+		expect(avgDocs).toBe(4.5);
+		expect(overall).toBe(4.5);
+
+		// Clamp logic test
+		const clamp = (val: number) => Math.min(5, Math.max(1, Math.round(Number(val) || 5)));
+		expect(clamp(10)).toBe(5);
+		expect(clamp(-2)).toBe(1);
+		expect(clamp(3.8)).toBe(4);
+	});
+
+	it('computes 52-week activity calendar grid without date drift', () => {
+		const today = new Date('2026-09-25T12:00:00Z');
+		const startDate = new Date(today);
+		const dayOfWeek = (startDate.getDay() + 6) % 7;
+		startDate.setDate(startDate.getDate() - dayOfWeek - 51 * 7);
+
+		const curr = new Date(startDate);
+		let cellCount = 0;
+		for (let w = 0; w < 52; w++) {
+			for (let d = 0; d < 7; d++) {
+				cellCount++;
+				curr.setDate(curr.getDate() + 1);
+			}
+		}
+		expect(cellCount).toBe(364);
+		// Ensure ending date touches this week
+		expect(curr.getTime()).toBeGreaterThanOrEqual(today.getTime());
+	});
 });

@@ -18,6 +18,15 @@
 	let code = $state('');
 	let showHint = $state(false);
 	let showDiff = $state(false);
+	let showAiMentor = $state(false);
+	let aiQuery = $state('');
+	let aiLoading = $state(false);
+	let aiGuidance = $state<{
+		explanation: string;
+		clues?: string[];
+		guidingQuestions?: string[];
+		relevantDocs?: string;
+	} | null>(null);
 	let verifyResult = $state<{passed: boolean; checks: any[]; message: string} | null>(null);
 	let activeTab = $state<'code' | 'preview' | 'architecture'>('code');
 	let mobileTab = $state<'instructions' | 'code' | 'preview'>('instructions');
@@ -91,6 +100,8 @@
 		verifyResult = null;
 		showHint = false;
 		showDiff = false;
+		showAiMentor = false;
+		aiGuidance = null;
 		activeTab = 'code';
 	}
 
@@ -103,6 +114,34 @@
 			headers['x-device-id'] = deviceId;
 		}
 		return headers;
+	}
+
+	async function askAiMentor() {
+		if (!currentStep) return;
+		aiLoading = true;
+		try {
+			const res = await fetch(`/api/projects/${project.slug}/ask-ai`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					stepTitle: currentStep.title,
+					stepInstructions: currentStep.instruction,
+					userCode: code,
+					question: aiQuery.trim() || undefined,
+					lang: editorLang
+				})
+			});
+			const json = await res.json();
+			if (json.success && json.data) {
+				aiGuidance = json.data;
+			} else {
+				addToast('AI Mentor gagal memberikan respon.', 'error');
+			}
+		} catch {
+			addToast('Network error menghubungi AI Mentor.', 'error');
+		} finally {
+			aiLoading = false;
+		}
 	}
 
 	async function verifyStep() {
@@ -306,7 +345,72 @@
 					<Button variant="outline" size="sm" class="diff-btn" onclick={() => (showDiff = !showDiff)}>
 						{showDiff ? '✕ Tutup Diff' : '🔍 Pattern Diff'}
 					</Button>
+					<Button variant="outline" size="sm" class="ai-mentor-btn" onclick={() => (showAiMentor = !showAiMentor)}>
+						{showAiMentor ? '✕ Tutup AI Mentor' : '🤖 Tanya AI Mentor'}
+					</Button>
 				</div>
+
+				{#if showAiMentor}
+					<div class="ai-mentor-panel">
+						<div class="mentor-header">
+							<span class="mentor-badge">SOCRATIC AI CO-PILOT</span>
+							<span class="mentor-title">Tanya Mentor Arsitektur &amp; Koding</span>
+						</div>
+						<p class="mentor-desc">
+							Mentor akan membantu menelusuri logika dan debugging tanpa langsung membocorkan jawaban kode.
+						</p>
+
+						<div class="mentor-input-row">
+							<input
+								type="text"
+								bind:value={aiQuery}
+								onkeydown={(e) => e.key === 'Enter' && askAiMentor()}
+								placeholder="Tanya hal spesifik (cth: kenapa return value undefined?)..."
+								class="mentor-input"
+							/>
+							<Button size="sm" class="mentor-send-btn" onclick={askAiMentor} disabled={aiLoading} loading={aiLoading}>
+								{aiLoading ? 'Menganalisis...' : 'Kirim'}
+							</Button>
+						</div>
+
+						{#if aiGuidance}
+							<div class="mentor-guidance">
+								<div class="guidance-explanation">
+									<strong>💡 Panduan Logika:</strong>
+									<p>{aiGuidance.explanation}</p>
+								</div>
+
+								{#if aiGuidance.clues && aiGuidance.clues.length > 0}
+									<div class="guidance-clues">
+										<strong>🔍 Clues &amp; Syntax Pointers:</strong>
+										<ul>
+											{#each aiGuidance.clues as clue}
+												<li>{clue}</li>
+											{/each}
+										</ul>
+									</div>
+								{/if}
+
+								{#if aiGuidance.guidingQuestions && aiGuidance.guidingQuestions.length > 0}
+									<div class="guidance-questions">
+										<strong>🤔 Pertanyaan Pemicu:</strong>
+										<ul>
+											{#each aiGuidance.guidingQuestions as q}
+												<li>{q}</li>
+											{/each}
+										</ul>
+									</div>
+								{/if}
+
+								{#if aiGuidance.relevantDocs}
+									<div class="guidance-docs">
+										📚 Rekomendasi konsep: <code>{aiGuidance.relevantDocs}</code>
+									</div>
+								{/if}
+							</div>
+						{/if}
+					</div>
+				{/if}
 
 				{#if showDiff}
 					<SolutionDiffInspector
@@ -541,11 +645,118 @@
 		margin: 0.75rem 0;
 	}
 
-	.hint-btn, .diff-btn {
+	.hint-btn, .diff-btn, .ai-mentor-btn {
 		background: none; border: 1px solid var(--border); color: var(--text-secondary);
 		padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem;
 	}
-	.hint-btn:hover, .diff-btn:hover { border-color: var(--accent); }
+	.hint-btn:hover, .diff-btn:hover, .ai-mentor-btn:hover { border-color: var(--accent); }
+	.ai-mentor-btn {
+		background: #f8f6f1;
+		color: #1e3a5f;
+		border-color: #1e3a5f;
+		font-weight: 600;
+	}
+
+	.ai-mentor-panel {
+		background: #ffffff;
+		border: 1px solid #1e3a5f;
+		padding: 1rem;
+		margin: 1rem 0;
+	}
+	.mentor-header {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.35rem;
+	}
+	.mentor-badge {
+		font-size: 0.625rem;
+		font-weight: 800;
+		background: #1e3a5f;
+		color: #ffffff;
+		padding: 0.15rem 0.4rem;
+	}
+	.mentor-title {
+		font-size: 0.875rem;
+		font-weight: 700;
+		color: #0f172a;
+	}
+	.mentor-desc {
+		font-size: 0.8125rem;
+		color: #475569;
+		margin: 0 0 0.75rem 0;
+		line-height: 1.4;
+	}
+	.mentor-input-row {
+		display: flex;
+		gap: 0.5rem;
+		margin-bottom: 0.75rem;
+	}
+	.mentor-input {
+		flex: 1;
+		background: #f8f6f1;
+		border: 1px solid #cbd5e1;
+		padding: 0.4rem 0.6rem;
+		font-size: 0.8125rem;
+		color: #0f172a;
+		outline: none;
+	}
+	.mentor-input:focus {
+		border-color: #1e3a5f;
+	}
+	:global(.mentor-send-btn) {
+		background: #1e3a5f !important;
+		color: #ffffff !important;
+		border: 1px solid #0f172a !important;
+		font-size: 0.75rem !important;
+		font-weight: 700 !important;
+	}
+	.mentor-guidance {
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		padding: 0.875rem;
+		font-size: 0.8125rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.625rem;
+	}
+	.guidance-explanation strong,
+	.guidance-clues strong,
+	.guidance-questions strong {
+		color: #1e3a5f;
+		display: block;
+		margin-bottom: 0.25rem;
+		font-size: 0.8125rem;
+	}
+	.guidance-explanation p {
+		margin: 0;
+		color: #334155;
+		line-height: 1.5;
+	}
+	.guidance-clues ul,
+	.guidance-questions ul {
+		margin: 0;
+		padding-left: 1.25rem;
+		color: #334155;
+	}
+	.guidance-clues li,
+	.guidance-questions li {
+		margin-bottom: 0.25rem;
+		line-height: 1.4;
+	}
+	.guidance-docs {
+		font-size: 0.75rem;
+		color: #64748b;
+		padding-top: 0.25rem;
+		border-top: 1px dashed #cbd5e1;
+	}
+	.guidance-docs code {
+		font-family: monospace;
+		background: #ffffff;
+		border: 1px solid #cbd5e1;
+		padding: 0.1rem 0.3rem;
+		color: #0f172a;
+	}
 
 	.code-panel { flex: 1; display: flex; flex-direction: column; }
 	.panel-tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--surface); }

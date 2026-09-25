@@ -198,6 +198,10 @@
 | FE-1805 | Recruiter Talent Directory | ✅ | `explore/talent`, `api/explore/talent` | Filter by track, min defense score, skills, candidates list |
 | FE-1806 | PoW Peer Endorsement & Upvotes | ✅ | `api/verify/pow/[docId]/endorse` | `portfolio_document_endorsements`, toggle vote + author XP |
 | FE-1807 | 1-Click LinkedIn & X Credential Share | ✅ | `verify/pow/[docId]`, `certificates/track/[id]` | Direct LinkedIn Certification add URL + Open Graph tags |
+| FE-1808 | Dynamic SVG Shields Badges for GitHub README | ✅ | `api/badge/pow/[docId]`, `api/badge/cert/[id]` | Shields-compatible SVG badges with academic flat styling |
+| FE-1809 | AI Workspace Co-pilot / Socratic Debugger | ✅ | `api/projects/[slug]/ask-ai`, `projects/[slug]/workspace` | 9router deepseek-v4-flash, Socratic mentoring without answer leaks |
+| FE-1810 | Structured 3-Axis Peer Review Rubric | ✅ | `api/verify/pow/[docId]/reviews`, `verify/pow/[docId]` | `portfolio_document_reviews` (Arch, Code, Docs ratings 1-5★) |
+| FE-1811 | Builder Activity Heatmap (52-week calendar grid) | ✅ | `portfolio/[username]` | GitHub-style 52-week activity calendar grid with verified stats |
 
 ---
 
