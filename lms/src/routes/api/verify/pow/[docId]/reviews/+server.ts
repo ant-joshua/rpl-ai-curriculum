@@ -1,5 +1,6 @@
 import { getDB, jsonResponse } from '$lib/server/d1';
 import { getTokenFromRequest, getSession } from '$lib/server/auth';
+import { NotificationRepository } from '$lib/repositories/notification.repository';
 
 export async function GET({ params, platform }: { params: { docId: string }; platform?: any }) {
 	const docId = params.docId;
@@ -113,14 +114,27 @@ export async function POST({
 			.bind(reviewId, docId, user.id, reviewerName, arch, code, docs, feedback.trim())
 			.run();
 
-		// Add XP to author if doc found
+		// Add XP to author if doc found and send in-app notification
 		try {
 			const doc = await db.prepare('SELECT user_id FROM portfolio_documents WHERE id = ?').bind(docId).first<any>();
 			if (doc?.user_id && doc.user_id !== user.id) {
 				await db.prepare('UPDATE users SET xp = xp + 15 WHERE id = ?').bind(doc.user_id).run();
+
+				const avgRating = ((arch + code + docs) / 3).toFixed(1);
+				await NotificationRepository.createNotification(platform as any, {
+					tenant_id: 'default',
+					user_id: doc.user_id,
+					type: 'pow_review',
+					title: `⭐ Review Rubrik 3-Sumbu Baru Masuk (${avgRating}★)`,
+					body: `${reviewerName} telah mengevaluasi dokumen teknis #${docId}: "${feedback.trim().slice(0, 90)}..."`,
+					reference_type: 'pow_review',
+					reference_id: docId,
+					channel: 'in_app',
+					status: 'sent'
+				});
 			}
 		} catch {
-			// ignore XP update errors
+			// ignore XP/notification update errors
 		}
 
 		return jsonResponse({

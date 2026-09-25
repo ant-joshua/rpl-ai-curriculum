@@ -1,5 +1,6 @@
 import { getDB, jsonResponse } from '$lib/server/d1';
 import { getTokenFromRequest, getSession } from '$lib/server/auth';
+import { NotificationRepository } from '$lib/repositories/notification.repository';
 
 export async function POST({
 	params,
@@ -74,6 +75,25 @@ export async function POST({
 				.bind(newCount, docId)
 				.run();
 			isEndorsed = true;
+
+			// Trigger in-app notification if endorser is not the document owner
+			if (doc.user_id && doc.user_id !== currentUserId) {
+				try {
+					await NotificationRepository.createNotification(platform as any, {
+						tenant_id: 'default',
+						user_id: doc.user_id,
+						type: 'pow_endorsement',
+						title: '🎉 Rekan mendukung Proof of Work Anda',
+						body: `Seorang rekan pengembang telah memberikan endorsement pada dokumen teknis #${docId}.`,
+						reference_type: 'pow_document',
+						reference_id: docId,
+						channel: 'in_app',
+						status: 'sent'
+					});
+				} catch (notifErr) {
+					console.warn('[Endorse Notification failed]', notifErr);
+				}
+			}
 		}
 
 		return jsonResponse({

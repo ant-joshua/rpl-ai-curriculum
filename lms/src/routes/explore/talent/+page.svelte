@@ -34,6 +34,57 @@
 		'Edge Caching'
 	];
 
+	let modalCandidate = $state<any>(null);
+	let recruiterName = $state('');
+	let companyName = $state('');
+	let recruiterEmail = $state('');
+	let targetRole = $state('');
+	let recruitMessage = $state('');
+	let isSubmittingInquiry = $state(false);
+	let inquirySent = $state(false);
+
+	function openInquireModal(candidate: any) {
+		modalCandidate = candidate;
+		targetRole = `Software Engineer (${candidate.skills?.[0] || 'Full-Stack'})`;
+		recruitMessage = `Halo ${candidate.name}, kami sangat terkesan dengan Proof of Work dan hasil evaluasi arsitektur Anda di NextWork. Kami ingin mengundang Anda untuk berdiskusi terkait peluang tim engineering kami.`;
+		inquirySent = false;
+	}
+
+	function closeInquireModal() {
+		modalCandidate = null;
+		inquirySent = false;
+	}
+
+	async function submitInquiry(e: Event) {
+		e.preventDefault();
+		if (!modalCandidate) return;
+		isSubmittingInquiry = true;
+		try {
+			const res = await fetch(`/api/explore/talent/${modalCandidate.id}/inquire`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					recruiterName,
+					companyName,
+					recruiterEmail,
+					targetRole,
+					message: recruitMessage
+				})
+			});
+			const json = await res.json();
+			if (json.success) {
+				inquirySent = true;
+				addToast('Undangan wawancara berhasil dikirim!', 'success');
+			} else {
+				addToast(json.error || 'Gagal mengirim undangan.', 'error');
+			}
+		} catch {
+			addToast('Terjadi kesalahan jaringan.', 'error');
+		} finally {
+			isSubmittingInquiry = false;
+		}
+	}
+
 	async function applyFilters() {
 		isLoading = true;
 		try {
@@ -251,11 +302,14 @@
 
 						<!-- Card Actions -->
 						<div class="card-footer">
+							<button type="button" class="btn-card recruit" onclick={() => openInquireModal(candidate)}>
+								💼 Rekrut / Hubungi
+							</button>
 							<a href={`/portfolio/${candidate.username}/resume`} class="btn-card secondary">
 								📄 ATS Resume
 							</a>
 							<a href={`/portfolio/${candidate.username}`} class="btn-card primary">
-								👤 Full Portfolio ➔
+								👤 Profil ➔
 							</a>
 						</div>
 					</div>
@@ -263,6 +317,66 @@
 			</div>
 		{/if}
 	</section>
+
+	<!-- Recruiter Inquiry Modal -->
+	{#if modalCandidate}
+		<div class="modal-backdrop" onclick={closeInquireModal} role="button" tabindex="0" onkeydown={(e) => e.key === 'Escape' && closeInquireModal()}>
+			<div class="modal-dialog" onclick={(e) => e.stopPropagation()} role="document">
+				<div class="modal-header">
+					<div class="modal-title-group">
+						<span class="modal-badge">RECRUITER OUTREACH</span>
+						<h3 class="modal-title">Hubungi {modalCandidate.name}</h3>
+					</div>
+					<button type="button" class="btn-close" onclick={closeInquireModal}>✕</button>
+				</div>
+
+				{#if inquirySent}
+					<div class="inquiry-success">
+						<div class="success-icon">✓</div>
+						<h4>Undangan Berhasil Terkirim!</h4>
+						<p>Pemberitahuan in-app dan detail kontak Anda telah diteruskan ke profil <strong>{modalCandidate.name}</strong> (@{modalCandidate.username}).</p>
+						<button type="button" class="btn-card primary" onclick={closeInquireModal}>Tutup</button>
+					</div>
+				{:else}
+					<form onsubmit={submitInquiry} class="inquiry-form">
+						<div class="form-row two-col">
+							<div class="form-group">
+								<label for="rec-name">Nama Rekruter / Hiring Manager *</label>
+								<input id="rec-name" type="text" bind:value={recruiterName} required placeholder="Mis. Jonathan Lee" class="form-input" />
+							</div>
+							<div class="form-group">
+								<label for="rec-company">Nama Perusahaan / Startup *</label>
+								<input id="rec-company" type="text" bind:value={companyName} required placeholder="Mis. CloudScale AI" class="form-input" />
+							</div>
+						</div>
+
+						<div class="form-row two-col">
+							<div class="form-group">
+								<label for="rec-email">Email Kerja Resmi *</label>
+								<input id="rec-email" type="email" bind:value={recruiterEmail} required placeholder="recruiter@company.com" class="form-input" />
+							</div>
+							<div class="form-group">
+								<label for="rec-role">Target Posisi / Role *</label>
+								<input id="rec-role" type="text" bind:value={targetRole} required placeholder="Mis. Backend Engineer (Cloudflare)" class="form-input" />
+							</div>
+						</div>
+
+						<div class="form-group">
+							<label for="rec-msg">Pesan / Undangan Wawancara / Deskripsi Pekerjaan *</label>
+							<textarea id="rec-msg" rows="4" bind:value={recruitMessage} required class="form-textarea" placeholder="Tuliskan gambaran tantangan teknis, kompensasi estimasi, atau link jadwal interview..."></textarea>
+						</div>
+
+						<div class="modal-footer">
+							<button type="button" class="btn-cancel" onclick={closeInquireModal}>Batal</button>
+							<button type="submit" class="btn-submit" disabled={isSubmittingInquiry}>
+								{isSubmittingInquiry ? 'Mengirim...' : '🚀 Kirim Undangan Wawancara'}
+							</button>
+						</div>
+					</form>
+				{/if}
+			</div>
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -733,6 +847,15 @@
 		background: #152943;
 	}
 
+	.btn-card.recruit {
+		background: #2d7a4f;
+		color: #ffffff;
+		border: 1px solid #1e3a5f;
+	}
+	.btn-card.recruit:hover {
+		background: #236340;
+	}
+
 	.btn-card.secondary {
 		background: #ffffff;
 		color: #1e3a5f;
@@ -740,6 +863,164 @@
 	}
 	.btn-card.secondary:hover {
 		background: #f8f6f1;
+	}
+
+	/* Modal Backdrop & Dialog */
+	.modal-backdrop {
+		position: fixed;
+		top: 0;
+		left: 0;
+		width: 100vw;
+		height: 100vh;
+		background: rgba(15, 23, 42, 0.7);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 9999;
+		padding: 1rem;
+	}
+
+	.modal-dialog {
+		background: #ffffff;
+		border: 2px solid #0f172a;
+		max-width: 620px;
+		width: 100%;
+		max-height: 90vh;
+		overflow-y: auto;
+		padding: 1.5rem;
+		box-sizing: border-box;
+	}
+
+	.modal-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		border-bottom: 2px solid #0f172a;
+		padding-bottom: 1rem;
+		margin-bottom: 1.25rem;
+	}
+
+	.modal-badge {
+		font-size: 0.6875rem;
+		font-weight: 800;
+		color: #1e3a5f;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+	}
+
+	.modal-title {
+		font-size: 1.25rem;
+		font-weight: 800;
+		margin: 0.25rem 0 0 0;
+		color: #0f172a;
+	}
+
+	.btn-close {
+		background: none;
+		border: 1px solid #cbd5e1;
+		font-size: 1rem;
+		width: 2rem;
+		height: 2rem;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.inquiry-form {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.form-row.two-col {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 1rem;
+	}
+
+	.form-group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+
+	.form-group label {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: #334155;
+		text-transform: uppercase;
+	}
+
+	.form-input, .form-textarea {
+		border: 1px solid #0f172a;
+		padding: 0.6rem 0.75rem;
+		font-size: 0.875rem;
+		font-family: inherit;
+		background: #ffffff;
+		border-radius: 0;
+		outline: none;
+	}
+
+	.form-input:focus, .form-textarea:focus {
+		border-color: #1e3a5f;
+		outline: 2px solid #1e3a5f;
+	}
+
+	.modal-footer {
+		display: flex;
+		justify-content: flex-end;
+		gap: 0.75rem;
+		margin-top: 1rem;
+		padding-top: 1rem;
+		border-top: 1px solid #e2e8f0;
+	}
+
+	.btn-cancel {
+		background: #f1f5f9;
+		border: 1px solid #cbd5e1;
+		padding: 0.6rem 1.2rem;
+		font-size: 0.8125rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.btn-submit {
+		background: #1e3a5f;
+		color: #ffffff;
+		border: 1px solid #0f172a;
+		padding: 0.6rem 1.25rem;
+		font-size: 0.8125rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.btn-submit:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	.inquiry-success {
+		text-align: center;
+		padding: 2rem 1rem;
+	}
+
+	.success-icon {
+		font-size: 2.5rem;
+		color: #2d7a4f;
+		font-weight: 900;
+		margin-bottom: 0.5rem;
+	}
+
+	.inquiry-success h4 {
+		font-size: 1.25rem;
+		margin: 0 0 0.5rem 0;
+	}
+
+	.inquiry-success p {
+		font-size: 0.875rem;
+		color: #475569;
+		margin-bottom: 1.5rem;
 	}
 
 	/* Empty state */

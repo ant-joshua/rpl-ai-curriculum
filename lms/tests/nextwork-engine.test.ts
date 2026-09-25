@@ -1547,4 +1547,69 @@ describe('NextWork Engine & Universal Projects', () => {
 
 		expect(evaluateCircuit(errorRate)).toBe('EJECT_AND_ROLLBACK');
 	});
+
+	it('propagates UPSTREAM_FAILED status across Airflow DAG dependencies', () => {
+		type TaskState = 'PENDING' | 'RUNNING' | 'SUCCESS' | 'FAILED' | 'UPSTREAM_FAILED';
+		const tasks: Record<string, { status: TaskState; deps: string[] }> = {
+			extract: { status: 'FAILED', deps: [] },
+			transform: { status: 'PENDING', deps: ['extract'] },
+			load: { status: 'PENDING', deps: ['transform'] },
+		};
+
+		function resolveStates() {
+			for (const key of ['transform', 'load']) {
+				const hasFailedDep = tasks[key].deps.some(
+					(dep) => tasks[dep].status === 'FAILED' || tasks[dep].status === 'UPSTREAM_FAILED'
+				);
+				if (hasFailedDep) {
+					tasks[key].status = 'UPSTREAM_FAILED';
+				}
+			}
+		}
+
+		resolveStates();
+		expect(tasks.transform.status).toBe('UPSTREAM_FAILED');
+		expect(tasks.load.status).toBe('UPSTREAM_FAILED');
+	});
+
+	it('filters late stream events beyond Flink watermark into quarantine', () => {
+		const clock = 100;
+		const allowedLateness = 15;
+		const watermark = clock - allowedLateness; // 85
+
+		function processEvent(eventTime: number) {
+			return eventTime >= watermark ? 'PROCESS_WINDOW' : 'DEAD_LETTER_QUARANTINE';
+		}
+
+		expect(processEvent(95)).toBe('PROCESS_WINDOW');
+		expect(processEvent(88)).toBe('PROCESS_WINDOW');
+		expect(processEvent(80)).toBe('DEAD_LETTER_QUARANTINE'); // late 20s > 15s
+	});
+
+	it('enforces schema backward compatibility rules on new schema fields', () => {
+		function validateFieldAddition(field: { name: string; hasDefault: boolean }) {
+			return field.hasDefault ? 'COMPATIBLE' : 'BREAKING_CHANGE';
+		}
+
+		expect(validateFieldAddition({ name: 'promo_code', hasDefault: true })).toBe('COMPATIBLE');
+		expect(validateFieldAddition({ name: 'merchant_id', hasDefault: false })).toBe('BREAKING_CHANGE');
+	});
+
+	it('dverts dirty records to quarantine via data quality assertion gate', () => {
+		interface RecordRow {
+			userId: string | null;
+			amount: number;
+		}
+
+		function testQuality(r: RecordRow) {
+			const errors: string[] = [];
+			if (!r.userId) errors.push('ERR_NULL_USER');
+			if (r.amount <= 0) errors.push('ERR_INVALID_AMOUNT');
+			return { isValid: errors.length === 0, errors };
+		}
+
+		expect(testQuality({ userId: 'u1', amount: 100 }).isValid).toBe(true);
+		expect(testQuality({ userId: null, amount: 100 }).isValid).toBe(false);
+		expect(testQuality({ userId: 'u2', amount: -20 }).isValid).toBe(false);
+	});
 });
