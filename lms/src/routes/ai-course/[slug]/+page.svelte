@@ -24,6 +24,20 @@
 	const levelColors: Record<string, string> = { Pemula: 'var(--success)', Intermediate: 'var(--warning)', Advanced: 'var(--danger)' };
 	const isFinalProject = $derived(data.slug === '20-final-project');
 
+	async function syncCloudProgress(slug: string, isCompleted: boolean) {
+		try {
+			await fetch('/api/progress', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					module_slug: 'ai-complete-course',
+					session_id: slug,
+					completed: isCompleted ? 1 : 0
+				})
+			});
+		} catch {}
+	}
+
 	onMount(() => {
 		try {
 			const saved = localStorage.getItem('ai-course-progress');
@@ -33,13 +47,28 @@
 			completedModules.add(mod.slug);
 			completedModules = new Set(completedModules);
 			try { localStorage.setItem('ai-course-progress', JSON.stringify([...completedModules])); } catch {}
+			syncCloudProgress(mod.slug, true);
 		}
 	});
 
 	async function loadContent() {
 		loading = true;
+		error = '';
 		try {
 			const slug = isFinalProject ? '20-final-project' : mod.slug;
+			// 1. Try D1 Edge Database API first
+			const apiRes = await fetch(`/api/ai-course/${slug}`);
+			if (apiRes.ok) {
+				const resJson = await apiRes.json();
+				if (resJson?.data?.content) {
+					const cleaned = stripFrontmatter(resJson.data.content);
+					content = parseMarkdown(cleaned);
+					loading = false;
+					return;
+				}
+			}
+
+			// 2. Fallback to pre-built static JSON
 			const res = await fetch(`/content/ai-course/${slug}.json`);
 			if (!res.ok) throw new Error('Content not found');
 			const json = await res.json();
@@ -53,9 +82,22 @@
 	}
 
 	async function loadExercise() {
-		if (isFinalProject || !mod) return;
+		if (isFinalProject || !mod || !mod.exerciseSlug) return;
 		exerciseLoading = true;
 		try {
+			// 1. Try D1 Edge Database API first
+			const apiRes = await fetch(`/api/ai-course/${mod.exerciseSlug}`);
+			if (apiRes.ok) {
+				const resJson = await apiRes.json();
+				if (resJson?.data?.content) {
+					const cleaned = stripFrontmatter(resJson.data.content);
+					exerciseContent = parseMarkdown(cleaned);
+					exerciseLoading = false;
+					return;
+				}
+			}
+
+			// 2. Fallback to pre-built static JSON
 			const res = await fetch(`/content/ai-course/${mod.exerciseSlug}.json`);
 			if (!res.ok) { exerciseContent = ''; return; }
 			const json = await res.json();
@@ -70,10 +112,12 @@
 
 	function toggleComplete(slug: string) {
 		const nextSet = new Set(completedModules);
-		if (nextSet.has(slug)) nextSet.delete(slug);
-		else nextSet.add(slug);
+		const willBeCompleted = !nextSet.has(slug);
+		if (willBeCompleted) nextSet.add(slug);
+		else nextSet.delete(slug);
 		completedModules = nextSet;
 		try { localStorage.setItem('ai-course-progress', JSON.stringify([...nextSet])); } catch {}
+		syncCloudProgress(slug, willBeCompleted);
 	}
 
 	$effect(() => {

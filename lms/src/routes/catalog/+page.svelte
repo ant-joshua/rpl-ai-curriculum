@@ -46,6 +46,8 @@
       }
       return true;
     }).sort((a: any, b: any) => {
+      if (a.featured && !b.featured) return -1;
+      if (!a.featured && b.featured) return 1;
       if (sortBy === 'popular') return (b.enrolledCount || 0) - (a.enrolledCount || 0);
       if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
       if (sortBy === 'reviewed') return (b.ratingCount || 0) - (a.ratingCount || 0);
@@ -130,6 +132,42 @@
   <!-- Search + Filters -->
   <div class="catalog-controls">
     <SearchInput bind:value={searchQuery} placeholder="Search courses..." />
+
+    <!-- Academic Flat Quick Filter Tabs -->
+    <div class="category-tabs" role="tablist">
+      <button
+        class="tab-btn"
+        class:active={categoryFilter === 'all'}
+        onclick={() => (categoryFilter = 'all')}
+        type="button"
+      >
+        Semua Kursus ({offerings.length})
+      </button>
+      <button
+        class="tab-btn tab-ai"
+        class:active={categoryFilter === 'AI & Machine Learning'}
+        onclick={() => (categoryFilter = 'AI & Machine Learning')}
+        type="button"
+      >
+        🤖 AI & Machine Learning
+      </button>
+      <button
+        class="tab-btn"
+        class:active={categoryFilter === 'Software Engineering'}
+        onclick={() => (categoryFilter = 'Software Engineering')}
+        type="button"
+      >
+        ⚡ Software Engineering
+      </button>
+      <button
+        class="tab-btn"
+        class:active={categoryFilter === 'Computer Science'}
+        onclick={() => (categoryFilter = 'Computer Science')}
+        type="button"
+      >
+        🏛️ Computer Science
+      </button>
+    </div>
 
     <div class="filter-row">
       <Select class="filter-select" bind:value={levelFilter}>
@@ -256,6 +294,47 @@
     flex-direction: column;
     gap: 12px;
     margin-bottom: 24px;
+  }
+
+  .category-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .tab-btn {
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 590;
+    font-family: inherit;
+    border: 1.5px solid var(--border);
+    border-radius: 2px;
+    background: var(--surface, #ffffff);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    background: var(--surface-alt, #f8f6f1);
+    color: var(--text);
+    border-color: #0f172a;
+  }
+
+  .tab-btn.active {
+    background: #1e3a5f;
+    color: #ffffff;
+    border-color: #0f172a;
+  }
+
+  .tab-btn.tab-ai {
+    border-color: #1e3a5f;
+  }
+
+  .tab-btn.tab-ai.active {
+    background: #1e3a5f;
+    color: #ffffff;
   }
 
   .filter-row {

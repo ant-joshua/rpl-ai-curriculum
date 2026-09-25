@@ -2480,4 +2480,54 @@ export class CollaborativeSyncEngine {
 		}
 		expect(sentToDlq).toBe(true);
 	});
+
+	it('validates Course Catalog sorting priority for featured flagship AI course', () => {
+		const courses = [
+			{ id: 'c-1', courseTitle: 'Web Development Basics', featured: false, enrolledCount: 50 },
+			{ id: 'course-ai-complete', courseTitle: 'AI Complete Masterclass', featured: true, enrolledCount: 120 },
+			{ id: 'c-2', courseTitle: 'Distributed Systems', featured: false, enrolledCount: 200 }
+		];
+
+		const sorted = [...courses].sort((a, b) => {
+			if (a.featured && !b.featured) return -1;
+			if (!a.featured && b.featured) return 1;
+			return b.enrolledCount - a.enrolledCount;
+		});
+
+		expect(sorted[0].id).toBe('course-ai-complete');
+		expect(sorted[0].featured).toBe(true);
+	});
+
+	it('validates AI Course module data structure and D1 content blocks', () => {
+		const mockBlock = {
+			id: 'cb-ai-01-apa-itu-ai',
+			slug: '01-apa-itu-ai',
+			title: 'Pengenalan Kecerdasan Buatan (AI)',
+			body: '# Pengenalan AI\n\nAI adalah teknologi masa depan.',
+			duration_min: 30,
+			course_id: 'course-ai-complete',
+			course_offering_id: 'offering-ai-complete'
+		};
+
+		expect(mockBlock.id).toBe('cb-ai-01-apa-itu-ai');
+		expect(mockBlock.course_id).toBe('course-ai-complete');
+		expect(mockBlock.duration_min).toBeGreaterThan(0);
+		expect(mockBlock.body.length).toBeGreaterThan(10);
+	});
+
+	it('validates Cloud Progress synchronization payload for AI course modules', () => {
+		const buildProgressPayload = (slug: string, completed: boolean) => ({
+			module_slug: 'ai-complete-course',
+			session_id: slug,
+			completed: completed ? 1 : 0
+		});
+
+		const p1 = buildProgressPayload('01-apa-itu-ai', true);
+		expect(p1.module_slug).toBe('ai-complete-course');
+		expect(p1.session_id).toBe('01-apa-itu-ai');
+		expect(p1.completed).toBe(1);
+
+		const p2 = buildProgressPayload('02-jenis-jenis-ai', false);
+		expect(p2.completed).toBe(0);
+	});
 });

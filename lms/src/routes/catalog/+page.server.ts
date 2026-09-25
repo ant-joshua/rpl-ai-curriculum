@@ -10,13 +10,11 @@ export const load: PageServerLoad = async ({ request, platform, locals }) => {
 	}
 
 	let userId: string | null = locals.user?.id || null;
-	if (!userId) {
-		const token = getTokenFromRequest(request);
-		if (token) {
-			const session = await getSession(platform, token);
-			if (session) {
-				userId = session.user.id;
-			}
+	const token = getTokenFromRequest(request);
+	if (!userId && token) {
+		const session = await getSession(platform, token);
+		if (session) {
+			userId = session.user.id;
 		}
 	}
 
@@ -29,7 +27,7 @@ export const load: PageServerLoad = async ({ request, platform, locals }) => {
 		        co.enrollment_start, co.enrollment_end, co.max_students,
 		        c.id AS course_id, c.title AS course_title, c.slug AS course_slug,
 		        c.description, c.short_description, c.icon AS course_icon,
-		        c.level, c.category,
+		        c.level, c.category, c.featured,
 		        u.display_name AS instructor_name
 		 FROM course_offerings co
 		 JOIN courses c ON c.id = co.course_id
@@ -142,6 +140,7 @@ export const load: PageServerLoad = async ({ request, platform, locals }) => {
 			icon: o.course_icon || '📚',
 			level: o.level,
 			category: o.category,
+			featured: Boolean(o.featured),
 			instructorName: o.instructor_name || null,
 			startDate: o.start_date,
 			endDate: o.end_date,
@@ -158,6 +157,6 @@ export const load: PageServerLoad = async ({ request, platform, locals }) => {
 
 	return {
 		offerings: items,
-		token,
+		token: token || null,
 	};
 };

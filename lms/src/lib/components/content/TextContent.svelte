@@ -9,10 +9,21 @@
 
 	// If html is raw markdown (contains {video:} shortcodes or markdown syntax),
 	// parse it with video support. If it's already HTML, use as-is.
+	let isRawMarkdown = $derived(
+		html && (
+			html.includes('{video:') ||
+			/^https?:\/\//.test(html.trim()) ||
+			html.includes('\n#') ||
+			html.startsWith('#') ||
+			html.includes('```') ||
+			html.includes('\n- ') ||
+			html.includes('\n* ') ||
+			(!html.trim().startsWith('<') && html.includes('\n\n'))
+		)
+	);
+
 	let processedHtml = $derived(
-		html && (html.includes('{video:') || /^https?:\/\//.test(html.trim()))
-			? parseMarkdownWithVideo(html)
-			: html || ''
+		isRawMarkdown ? parseMarkdownWithVideo(html!) : (html || '')
 	);
 
 	let contentEl = $state<HTMLDivElement | null>(null);
