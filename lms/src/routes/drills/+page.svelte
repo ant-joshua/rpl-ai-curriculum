@@ -49,6 +49,11 @@
 		<p class="page-subtitle">
 			Hadapi skenario outage produksi dunia nyata. Analisis log stream, korelasi metric lonjakan latency, temukan akar masalah, terapkan patch, dan selesaikan post-mortem report.
 		</p>
+		<div style="margin-top: 16px;">
+			<a href="/drills/incident-drill" class="btn-live-war-room" style="display: inline-flex; align-items: center; gap: 8px; background: #a63d40; color: #ffffff; padding: 10px 18px; font-weight: 800; font-size: 13px; text-decoration: none; border: 2px solid #0f172a;">
+				🚨 Buka Live Incident War Room (SEV-1 Simulator) →
+			</a>
+		</div>
 	</header>
 
 	{#if isLoading}

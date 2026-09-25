@@ -80,7 +80,7 @@ export async function POST({ request, locals, platform }: { request: Request; lo
 		const roomId = `room-${crypto.randomUUID()}`;
 		const track = trackSlug || 'general-edge';
 		const lvl = level || 'Intermediate';
-		const link = meetingLink || `/whiteboard?room=${encodeURIComponent(title.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}`;
+		const link = meetingLink || `/lobby/room/${roomId}`;
 		const now = new Date().toISOString();
 
 		await db

@@ -224,6 +224,10 @@
 | FE-1831 | Edge Architecture Visual Canvas & Diagram Exporter | ✅ | `tools/arch-canvas` | Interactive node-based edge system architect tool with live resilience linter and 1-click SVG/Mermaid.js export |
 | FE-1832 | Live Take-Home Coding Challenge Simulator | ✅ | `challenges/take-home`, `api/challenges/take-home` | Real-world technical screening scenarios (singleflight cache stampede guard, leaky token bucket) with automated sandbox test asserts and Verified Bug Hunter badge |
 | FE-1833 | Community Weekly PoW Digest & Broadcast Engine | ✅ | `explore/digest`, `api/cron/pow-digest`, `api/explore/digest` | Automated weekly engineering showcase compiling top PoWs, oral defense leaders, and active roles with 1-click Discord webhook & newsletter broadcast |
+| FE-1834 | Production Incident Post-Mortem Drill & Live Triage Studio | ✅ | `drills/incident-drill`, `api/drills/incident-drill` | `incident_drill_attempts`, live telemetry stream, MTTR countdown, triage commands, 5-Whys markdown post-mortem generator |
+| FE-1835 | Pair Programming Live Collaborative Workspace Room | ✅ | `lobby/room/[id]`, `api/lobby/room/[id]` | `pair_programming_rooms`, real-time code editor, AST automated test runner, live peer chat stream, milestone sync |
+| FE-1836 | Recruiter Advanced Talent Search & Shortlist Manager | ✅ | `recruiter/search`, `api/recruiter/search`, `api/recruiter/shortlist` | `recruiter_shortlists`, Boolean skill search, defense score slider, ATS match score %, CSV/JSON export |
+| FE-1837 | Academic Flat 1-Page Printable Resume with SVG QR Verifier | ✅ | `portfolio/[username]/resume`, `api/portfolio/[username]/resume-qr` | Crisp SVG QR code generator, SHA-256 integrity stamp, verified defense badge, 1-page A4 print layout |
 
 ---
 

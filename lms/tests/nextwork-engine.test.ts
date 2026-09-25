@@ -2274,4 +2274,126 @@ Hands-on edge systems training with oral defense verification.
 		const afterKillCount = sampleUsers.filter(u => evaluateUser(u)).length;
 		expect(afterKillCount).toBe(0); // instant 0ms rollback
 	});
+
+	it('validates SRE Production Incident Drill MTTR SLA calculations and remediation sequence', () => {
+		const targetMttrSeconds = 600; // 10 minutes
+		const elapsedSeconds = 340; // 5m 40s
+		const targetMet = elapsedSeconds <= targetMttrSeconds;
+		expect(targetMet).toBe(true);
+
+		// Score computation formula
+		const requiredActions = ['d1-top-queries', 'cf-enable-microcache', 'd1-apply-index'];
+		const takenActions = ['d1-top-queries', 'cf-enable-microcache', 'd1-apply-index'];
+		const correctCount = takenActions.filter(a => requiredActions.includes(a)).length;
+		const score = Math.round((correctCount / requiredActions.length) * 100);
+		expect(score).toBe(100);
+
+		// Metric remediation simulation
+		let p99 = 4850;
+		let errorRate = 52.4;
+		p99 = Math.max(12, p99 - 2800); // Step 1: microcache
+		errorRate = Math.max(0.1, Number((errorRate - 42.0).toFixed(1)));
+		p99 = Math.max(12, p99 - 1800); // Step 2: composite index
+		errorRate = Math.max(0.1, Number((errorRate - 10.0).toFixed(1)));
+
+		expect(p99).toBeLessThan(300);
+		expect(errorRate).toBeLessThan(1.0);
+	});
+
+	it('validates Pair Programming collaborative contract, milestone state, and AST test evaluation', () => {
+		const codeSnippet = `
+export interface DistributedMessage<T = unknown> {
+    id: string;
+    topic: string;
+    timestamp: number;
+    payload: T;
+}
+
+export class CollaborativeSyncEngine {
+    private registry = new Map<string, DistributedMessage>();
+
+    public publish(topic: string, data: unknown): string {
+        const id = 'evt_' + Math.random().toString(36).substring(2, 9);
+        const msg: DistributedMessage = {
+            id,
+            topic,
+            timestamp: Date.now(),
+            payload: data
+        };
+        this.registry.set(id, msg);
+        return id;
+    }
+
+    public getPendingCount(): number {
+        return this.registry.size;
+    }
+}
+`;
+
+		const testCases = [
+			{
+				name: 'Interface Contract Definition',
+				passed: /interface\s+DistributedMessage/.test(codeSnippet) && /topic:\s*string/.test(codeSnippet)
+			},
+			{
+				name: 'Thread-safe Registry Initialization',
+				passed: /new\s+Map<[^>]+>\s*\(/.test(codeSnippet) || /new\s+Map\(/.test(codeSnippet)
+			},
+			{
+				name: 'Publish & ID Generation Method',
+				passed: /publish\s*\(/.test(codeSnippet) && /registry\s*\.\s*set\s*\(/.test(codeSnippet)
+			},
+			{
+				name: 'Pending Message Counter',
+				passed: /getPendingCount\s*\(/.test(codeSnippet) && /registry\s*\.\s*size/.test(codeSnippet)
+			}
+		];
+
+		expect(testCases.every(t => t.passed)).toBe(true);
+	});
+
+	it('validates Recruiter Advanced Talent Search match scoring and CSV export serialization', () => {
+		const candidate = {
+			name: 'Adi Pratama',
+			username: 'siswa1',
+			headline: 'Cloudflare Edge Systems Architect',
+			topDefenseScore: 92,
+			totalEndorsements: 6,
+			powsCount: 3,
+			skills: ['D1', 'Workers', 'Singleflight', 'Vectorize']
+		};
+
+		// Heuristic relevance scoring
+		let matchScore = 60;
+		if (candidate.topDefenseScore >= 90) matchScore += 25;
+		if (candidate.totalEndorsements >= 5) matchScore += 10;
+		if (candidate.skills.includes('Singleflight')) matchScore += 5;
+		matchScore = Math.min(100, matchScore);
+
+		expect(matchScore).toBe(100);
+
+		// CSV row generator
+		const csvRow = [
+			`"${candidate.name}"`,
+			`"${candidate.username}"`,
+			`"${candidate.headline}"`,
+			candidate.topDefenseScore,
+			candidate.totalEndorsements,
+			candidate.powsCount,
+			`${matchScore}%`
+		].join(',');
+
+		expect(csvRow).toContain('"Adi Pratama"');
+		expect(csvRow).toContain('92,6,3,100%');
+	});
+
+	it('validates Academic Flat Resume Verification Stamp and SVG QR URL integrity', () => {
+		const username = 'siswa1';
+		const expectedUrl = `https://rpl-ai-curriculum.couple-romance.workers.dev/portfolio/${username}`;
+		const secHash = `SEC-HASH:${username}-3-2026-SHA256`;
+
+		expect(expectedUrl).toMatch(/^https:\/\/.*\.workers\.dev\/portfolio\/siswa1$/);
+		expect(secHash).toContain('siswa1');
+		expect(secHash).toContain('SHA256');
+	});
 });

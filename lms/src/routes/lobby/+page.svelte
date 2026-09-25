@@ -226,7 +226,7 @@
 										{joiningId === room.id ? 'Bergabung...' : '🤝 Join Sesi'}
 									</button>
 								{:else}
-									<a href={room.meeting_link || '/whiteboard'} class="btn-enter-room">
+									<a href={`/lobby/room/${room.id}`} class="btn-enter-room">
 										🚀 Buka Room ({room.partner_name || 'Partner'})
 									</a>
 								{/if}

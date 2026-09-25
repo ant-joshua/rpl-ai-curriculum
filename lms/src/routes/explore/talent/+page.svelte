@@ -213,6 +213,9 @@
 		<div class="results-meta">
 			<span class="results-count">Menampilkan <strong>{candidates.length}</strong> kandidat builder</span>
 			<div class="feed-links">
+				<a href="/recruiter/search" class="feed-pill" style="background: #1e3a5f; color: #ffffff; border-color: #0f172a;" title="Recruiter Search & Shortlist">
+					⭐ Advanced Shortlist
+				</a>
 				<a href="/api/explore/talent/feed.json" target="_blank" class="feed-pill json" title="JSON Feed v1.1 untuk ATS Crawler">
 					<span class="feed-dot"></span> JSON Feed
 				</a>

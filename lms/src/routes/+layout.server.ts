@@ -49,7 +49,8 @@ const PUBLIC_PREFIXES = [
 	'/lobby',
 	'/tools',
 	'/recruiter',
-	'/challenges/take-home',
+	'/drills',
+	'/challenges',
 	'/explore/digest'
 ];
 

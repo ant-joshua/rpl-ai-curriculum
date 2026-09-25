@@ -132,6 +132,9 @@
 					</p>
 				</div>
 				<div class="header-actions">
+					<a href="/recruiter/search" class="btn btn-primary" style="background: #1e3a5f; color: #ffffff; border: 1px solid #0f172a;">
+						<span>⭐</span> Advanced Search & Shortlist
+					</a>
 					<a href="/jobs" class="btn btn-secondary">
 						<span>📋</span> Lihat Lowongan
 					</a>
