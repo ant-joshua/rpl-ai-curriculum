@@ -22,10 +22,10 @@ export async function POST({
 		const candidateId = params.userId;
 		const db = getDB(platform);
 
-		// Verify candidate exists
+		// Verify candidate exists (by id or username)
 		const candidate = await db
-			.prepare('SELECT id, display_name, username, email FROM users WHERE id = ?')
-			.bind(candidateId)
+			.prepare('SELECT id, display_name, username, email FROM users WHERE id = ? OR username = ?')
+			.bind(candidateId, candidateId)
 			.first<any>();
 
 		if (!candidate) {
@@ -59,7 +59,7 @@ export async function POST({
 			)
 			.bind(
 				id,
-				candidateId,
+				candidate.id,
 				recruiterName.trim(),
 				companyName.trim(),
 				recruiterEmail.trim(),
@@ -73,7 +73,7 @@ export async function POST({
 		try {
 			await NotificationRepository.createNotification(platform as any, {
 				tenant_id: 'default',
-				user_id: candidateId,
+				user_id: candidate.id,
 				type: 'recruiter_inquiry',
 				title: `💼 Peluang Baru: ${companyName.trim()} (${targetRole.trim()})`,
 				body: `${recruiterName.trim()} dari ${companyName.trim()} mengundang Anda untuk diskusi peluang posisi ${targetRole.trim()}. Hubungi: ${recruiterEmail.trim()}`,
