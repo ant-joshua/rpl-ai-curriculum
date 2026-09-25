@@ -61,7 +61,7 @@ export async function GET({ params, request, platform }: { params: { id: string 
 		let leaderboard: any[] = [];
 		if (quiz.status === 'finished' || quiz.status === 'running') {
 			const { results } = await db.prepare(
-				`SELECT p.user_id, p.score, p.answered, u.name
+				`SELECT p.user_id, p.score, p.answered, u.display_name as name
 				 FROM live_quiz_participants p
 				 JOIN users u ON u.id = p.user_id
 				 WHERE p.quiz_id = ?

@@ -13,7 +13,7 @@ export async function GET({
 
 		const cert = await db
 			.prepare(
-				`SELECT sc.*, u.name as user_name, u.username, u.avatar
+				`SELECT sc.*, u.display_name as user_name, u.username, u.avatar_url as avatar
 				 FROM specialization_certificates sc
 				 LEFT JOIN users u ON u.id = sc.user_id
 				 WHERE sc.id = ? OR sc.certificate_number = ?`

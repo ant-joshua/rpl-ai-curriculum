@@ -51,7 +51,7 @@ export async function GET({
 		let avatar: string | null = null;
 
 		const userRow = await db
-			.prepare('SELECT id, name, username, email, avatar FROM users WHERE id = ?')
+			.prepare('SELECT id, display_name as name, username, email, avatar_url as avatar FROM users WHERE id = ?')
 			.bind(enroll.user_id)
 			.first<any>();
 

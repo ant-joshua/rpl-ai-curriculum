@@ -10,9 +10,9 @@ export async function GET({ url, platform }: { url: URL; platform: App.Platform 
 		let query = `
 			SELECT 
 				pd.*,
-				u.name as user_name,
+				u.display_name as user_name,
 				u.username as user_username,
-				u.avatar as user_avatar,
+				u.avatar_url as user_avatar,
 				u.role as user_role
 			FROM portfolio_documents pd
 			LEFT JOIN users u ON u.id = pd.user_id

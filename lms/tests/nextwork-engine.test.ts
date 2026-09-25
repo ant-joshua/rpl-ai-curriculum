@@ -1314,4 +1314,108 @@ describe('NextWork Engine & Universal Projects', () => {
 		// Ensure ending date touches this week
 		expect(curr.getTime()).toBeGreaterThanOrEqual(today.getTime());
 	});
+
+	it('validates Transactional Outbox consumer idempotency deduplication', () => {
+		const processedEvents = new Set<string>();
+		const receivedLogs: string[] = [];
+
+		function processEvent(eventId: string, payload: string) {
+			if (processedEvents.has(eventId)) {
+				return { status: 'SKIPPED_DUPLICATE' };
+			}
+			processedEvents.add(eventId);
+			receivedLogs.push(payload);
+			return { status: 'PROCESSED' };
+		}
+
+		expect(processEvent('evt_001', 'order_created').status).toBe('PROCESSED');
+		expect(processEvent('evt_001', 'order_created').status).toBe('SKIPPED_DUPLICATE');
+		expect(receivedLogs.length).toBe(1);
+	});
+
+	it('computes C1M concurrent socket memory and file descriptor ceiling', () => {
+		const connections = 1000000;
+		const bufferKb = 4; // tuned low-latency
+		const runtimeKb = 2.5; // Go goroutine
+
+		const totalRamGb = (connections * (bufferKb + runtimeKb)) / (1024 * 1024);
+		const requiredFds = Math.ceil(connections * 1.15);
+
+		expect(totalRamGb).toBeCloseTo(6.198, 2); // ~6.2 GB for 1 Million sockets!
+		expect(requiredFds).toBe(1150000);
+	});
+
+	it('verifies LSM-Tree Leveled Compaction deduplicates keys in sorted order', () => {
+		const sstableL0 = [
+			{ key: 'user:090', value: 'v2' },
+			{ key: 'user:101', value: 'v2' },
+		];
+		const sstableL1 = [
+			{ key: 'user:050', value: 'v1' },
+			{ key: 'user:090', value: 'v1' },
+		];
+
+		const map = new Map<string, string>();
+		// L1 baseline, then L0 overwrites newer keys
+		sstableL1.forEach((item) => map.set(item.key, item.value));
+		sstableL0.forEach((item) => map.set(item.key, item.value));
+
+		const compacted = Array.from(map.entries())
+			.map(([key, value]) => ({ key, value }))
+			.sort((a, b) => a.key.localeCompare(b.key));
+
+		expect(compacted).toEqual([
+			{ key: 'user:050', value: 'v1' },
+			{ key: 'user:090', value: 'v2' },
+			{ key: 'user:101', value: 'v2' },
+		]);
+	});
+
+	it('computes Lucene BM25 IDF and term score correctly', () => {
+		const N = 4; // total docs
+		const df = 1; // doc frequency for rare term
+		const k1 = 1.2;
+		const b = 0.75;
+		const docLen = 10;
+		const avgdl = 12;
+		const tf = 2;
+
+		const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
+		const tfNorm = (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * docLen) / avgdl));
+		const score = idf * tfNorm;
+
+		expect(idf).toBeGreaterThan(0.8);
+		expect(score).toBeGreaterThan(1.0);
+	});
+
+	it('verifies Geo-Routing failover to nearest region upon cable cut', () => {
+		const latencyTable: Record<string, number> = {
+			SIN: 18,
+			NRT: 72,
+			FRA: 185,
+			IAD: 245,
+		};
+
+		let regions = [
+			{ id: 'SIN', healthy: true },
+			{ id: 'NRT', healthy: true },
+			{ id: 'FRA', healthy: true },
+			{ id: 'IAD', healthy: true },
+		];
+
+		function route(userCity: 'JKT') {
+			const active = regions.filter((r) => r.healthy);
+			active.sort((a, b) => latencyTable[a.id] - latencyTable[b.id]);
+			return active[0].id;
+		}
+
+		// Normal condition -> Singapore lowest latency (18ms)
+		expect(route('JKT')).toBe('SIN');
+
+		// Singapore cable cut outage
+		regions.find((r) => r.id === 'SIN')!.healthy = false;
+
+		// Failover -> Tokyo lowest remaining (72ms)
+		expect(route('JKT')).toBe('NRT');
+	});
 });

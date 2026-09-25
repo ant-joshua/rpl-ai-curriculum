@@ -9,9 +9,9 @@ export async function GET({ platform }: { platform: App.Platform }): Promise<Res
 			SELECT 
 				u.id as user_id,
 				u.username,
-				u.name as display_name,
-				u.avatar,
-				COALESCE(ux.xp, 0) as xp,
+				u.display_name,
+				u.avatar_url as avatar,
+				COALESCE(ux.total_xp, 0) as xp,
 				COALESCE(ux.level, 1) as level,
 				COUNT(DISTINCT pc.project_slug) as completed_count,
 				COUNT(DISTINCT pd.id) as docs_count,
@@ -37,7 +37,7 @@ export async function GET({ platform }: { platform: App.Platform }): Promise<Res
 					pc.project_slug,
 					pc.completed_at,
 					u.username,
-					u.name as display_name
+					u.display_name
 				FROM project_completions pc
 				JOIN users u ON u.id = pc.user_id
 				ORDER BY pc.completed_at DESC

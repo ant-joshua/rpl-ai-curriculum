@@ -36,7 +36,7 @@ export async function GET({ params, request, platform }: { params: { id: string 
 		}
 
 		const { results: participants } = await db.prepare(
-			`SELECT p.user_id, p.score, p.answered, p.joined_at, u.name, u.email
+			`SELECT p.user_id, p.score, p.answered, p.joined_at, u.display_name as name, u.email
 			 FROM live_quiz_participants p
 			 JOIN users u ON u.id = p.user_id
 			 WHERE p.quiz_id = ?

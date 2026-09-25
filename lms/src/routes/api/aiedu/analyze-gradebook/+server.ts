@@ -23,7 +23,7 @@ export async function GET({ request, platform }: { request: Request; platform: A
 
 		// Get enrolled students
 		const enrollments = await db.prepare(
-			'SELECT u.id, u.name FROM enrollments e JOIN users u ON e.user_id = u.id WHERE e.course_offering_id = ? AND e.status = ?'
+			'SELECT u.id, u.display_name as name FROM enrollments e JOIN users u ON e.user_id = u.id WHERE e.course_offering_id = ? AND e.status = ?'
 		).bind(offering_id, 'active').all<any>();
 		const students = enrollments.results || [];
 

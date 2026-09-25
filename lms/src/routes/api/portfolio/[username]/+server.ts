@@ -52,19 +52,19 @@ export async function GET({
 
 		// Fetch XP & Level
 		const xpRow = await db
-			.prepare('SELECT xp, level FROM user_xp WHERE user_id = ?')
+			.prepare('SELECT total_xp as xp, level FROM user_xp WHERE user_id = ?')
 			.bind(user.id)
 			.first<any>();
 
 		// Fetch specialization certificates
 		const { results: certRows } = await db
-			.prepare('SELECT id, track_slug, track_title, certificate_id, issued_at FROM specialization_certificates WHERE user_id = ?')
+			.prepare('SELECT id, learnlist_id as track_slug, track_title, certificate_number as certificate_id, issued_at FROM specialization_certificates WHERE user_id = ?')
 			.bind(user.id)
 			.all<any>();
 
 		// Fetch architecture defenses
 		const { results: defenseRows } = await db
-			.prepare('SELECT project_slug, score, badge, passed, created_at FROM project_architecture_defenses WHERE user_id = ? AND passed = 1')
+			.prepare('SELECT project_slug, score, badge_awarded as badge, passed, created_at FROM project_architecture_defenses WHERE user_id = ? AND passed = 1')
 			.bind(user.id)
 			.all<any>();
 
