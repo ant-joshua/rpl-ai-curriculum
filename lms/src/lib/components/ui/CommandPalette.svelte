@@ -38,6 +38,7 @@
 	});
 
 	const pages: PaletteItem[] = [
+		{ id: 'arch-challenge', title: 'Interactive System Design Challenge', description: 'Tantangan arsitektur Paperdraw (The Hug of Death, Flash Sale, DDoS Flood)', href: '/tools/arch-challenge', category: 'Pages', keywords: 'system design challenge paperdraw hug of death architecture simulation topology', icon: '🔥' },
 		{ id: 'tracks', title: 'Career Tracks Hub', description: 'Jalur karir terpandu & arsitektur roadmaps', href: '/tracks', category: 'Pages', keywords: 'career tracks roadmap backend data sre ai path', icon: '🗺️' },
 		{ id: 'daily-missions', title: "Today's Mission Companion", description: 'Misi deliberate practice harian, streak & XP bonus', href: '/tracks/missions', category: 'Pages', keywords: 'daily missions quest streak deliberate practice focus today', icon: '🎯' },
 		{ id: 'dashboard', title: 'Dashboard', description: 'Halaman utama', href: '/', category: 'Pages', keywords: 'home beranda dashboard main', icon: '🏠' },

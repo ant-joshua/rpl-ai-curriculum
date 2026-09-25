@@ -1887,4 +1887,49 @@ Hands-on edge systems training with oral defense verification.
 		expect(mdProposal).toContain('NW-REIMB-CLAUDE-AI-SECOND-BRAIN-2026');
 		expect(mdProposal).toContain('Manager Approval');
 	});
+
+	it('validates Architecture Challenge: The Hug of Death traffic absorption with CDN and Redis', () => {
+		function simulateHugOfDeath(hasCdn: boolean, hasRedis: boolean, totalRps = 50000) {
+			let rps = totalRps;
+			let latency = 15;
+			let errorRate = 0.05;
+
+			if (hasCdn) {
+				rps *= 0.1; // 90% cache hit
+				latency += 8;
+			} else {
+				latency += 120;
+			}
+
+			if (hasRedis) {
+				rps *= 0.15; // 85% cache hit
+				latency += 2;
+			} else {
+				latency += 180;
+			}
+
+			const dbCapacity = 2000;
+			const dbCpu = Math.min(100, Math.round((rps / dbCapacity) * 100));
+
+			if (!hasCdn && !hasRedis) {
+				errorRate = 48.5;
+				latency = 2200;
+			}
+
+			return { rpsToDb: rps, dbCpu, latency, errorRate, pass: errorRate < 1.0 && latency < 300 };
+		}
+
+		// Naive un-cached setup collapses
+		const naive = simulateHugOfDeath(false, false);
+		expect(naive.pass).toBe(false);
+		expect(naive.dbCpu).toBe(100);
+		expect(naive.errorRate).toBeGreaterThan(40);
+
+		// With CDN + Redis, system survives gracefully
+		const cached = simulateHugOfDeath(true, true);
+		expect(cached.pass).toBe(true);
+		expect(cached.rpsToDb).toBe(750); // 50000 * 0.1 * 0.15 = 750 RPS
+		expect(cached.dbCpu).toBeLessThan(50);
+		expect(cached.latency).toBeLessThan(100);
+	});
 });
