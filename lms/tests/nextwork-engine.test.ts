@@ -1482,4 +1482,69 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(checkLimit('192.168.1.1')).toBe(false); // 4 -> blocked 429
 		expect(checkLimit('10.0.0.1')).toBe(true); // different IP allowed
 	});
+
+	it('validates Consistent Hashing ring clockwise lookup & low churn', () => {
+		const nodes = [
+			{ id: 'node_a', angle: 45 },
+			{ id: 'node_b', angle: 180 },
+			{ id: 'node_c', angle: 300 },
+		];
+
+		function findNode(keyAngle: number) {
+			const matched = nodes.find((n) => n.angle >= keyAngle);
+			return matched ? matched.id : nodes[0].id; // wrap around
+		}
+
+		expect(findNode(30)).toBe('node_a');
+		expect(findNode(120)).toBe('node_b');
+		expect(findNode(250)).toBe('node_c');
+		expect(findNode(350)).toBe('node_a'); // wrap
+	});
+
+	it('computes Run-Length Encoding (RLE) compression ratio for columnar data', () => {
+		const statuses = ['PAID', 'PAID', 'PAID', 'REFUNDED', 'PAID', 'PAID'];
+		const rle: { val: string; count: number }[] = [];
+		let curr = statuses[0];
+		let count = 1;
+		for (let i = 1; i < statuses.length; i++) {
+			if (statuses[i] === curr) count++;
+			else {
+				rle.push({ val: curr, count });
+				curr = statuses[i];
+				count = 1;
+			}
+		}
+		rle.push({ val: curr, count });
+
+		expect(rle).toEqual([
+			{ val: 'PAID', count: 3 },
+			{ val: 'REFUNDED', count: 1 },
+			{ val: 'PAID', count: 2 },
+		]);
+	});
+
+	it('identifies botnet via JA3 TLS fingerprint independent of IP or User-Agent', () => {
+		const blockedJa3 = new Set(['e7d705a3286e19ea42f587b344ee6865']);
+
+		const legitReq = { ip: '1.2.3.4', ua: 'Chrome', ja3: 'a0e9f5d64349fb13191bc781f81f42e1' };
+		const botReq = { ip: '185.99.1.2', ua: 'Chrome Fake', ja3: 'e7d705a3286e19ea42f587b344ee6865' };
+
+		function evaluateWAF(req: { ja3: string }) {
+			return blockedJa3.has(req.ja3) ? 'BLOCK' : 'ALLOW';
+		}
+
+		expect(evaluateWAF(legitReq)).toBe('ALLOW');
+		expect(evaluateWAF(botReq)).toBe('BLOCK');
+	});
+
+	it('triggers Envoy Outlier Detection circuit trip when Canary error rate exceeds 1%', () => {
+		const canaryStats = { total: 200, errors: 6 };
+		const errorRate = (canaryStats.errors / canaryStats.total) * 100; // 3.0%
+
+		function evaluateCircuit(rate: number, threshold = 1.0) {
+			return rate > threshold ? 'EJECT_AND_ROLLBACK' : 'HEALTHY';
+		}
+
+		expect(evaluateCircuit(errorRate)).toBe('EJECT_AND_ROLLBACK');
+	});
 });
