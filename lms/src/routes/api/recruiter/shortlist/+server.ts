@@ -14,6 +14,36 @@ async function resolveRecruiterId(request: Request, locals: any, platform: any):
 	return 'recruiter-admin';
 }
 
+export async function GET({ request, platform, locals }: { request: Request; platform?: any; locals?: any }) {
+	try {
+		const db = getDB(platform);
+		if (!db) {
+			return jsonResponse({ success: false, error: 'Database binding unavailable' }, 500);
+		}
+
+		const recruiterId = await resolveRecruiterId(request, locals, platform);
+
+		const { results } = await db
+			.prepare(`
+				SELECT s.*, u.username, u.name, u.email, u.headline, u.avatar
+				FROM recruiter_shortlists s
+				LEFT JOIN users u ON s.candidate_id = u.id
+				WHERE s.recruiter_id = ?
+				ORDER BY s.created_at DESC
+			`)
+			.bind(recruiterId)
+			.all();
+
+		return jsonResponse({
+			success: true,
+			shortlists: results || [],
+			count: (results || []).length
+		});
+	} catch (e: any) {
+		return jsonResponse({ success: false, error: e.message || 'Gagal memuat shortlist' }, 500);
+	}
+}
+
 export async function POST({ request, platform, locals }: { request: Request; platform?: any; locals?: any }) {
 	try {
 		const db = getDB(platform);

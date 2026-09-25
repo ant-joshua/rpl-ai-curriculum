@@ -307,7 +307,7 @@ export async function POST({ request, platform, locals }: { request: Request; pl
 			});
 		}
 
-		if (action === 'resolve') {
+		if (action === 'resolve' || action === 'submit_postmortem') {
 			const actions: string[] = Array.isArray(actionsTaken) ? actionsTaken : [];
 			const requiredActions = scenario.triageActions
 				.filter((a: any) => a.isCorrectSequence > 0)
