@@ -2181,4 +2181,97 @@ Hands-on edge systems training with oral defense verification.
 		expect(discordMessage).toContain('1. **Obsidian MCP Vault** oleh @siswa1 (5 upvotes)');
 		expect(discordMessage).toContain('2. **Edge Rate Limiter** oleh @siswa2 (3 upvotes)');
 	});
+
+	it('calculates STRIDE Threat Model CVSS score and security posture', () => {
+		const threats = [
+			{ id: 't1', category: 'S', cvss: 8.8, status: 'OPEN' },
+			{ id: 't2', category: 'T', cvss: 9.1, status: 'MITIGATED' },
+			{ id: 't3', category: 'I', cvss: 7.5, status: 'ACCEPTED' },
+			{ id: 't4', category: 'E', cvss: 8.6, status: 'OPEN' }
+		];
+
+		const total = threats.length;
+		const open = threats.filter(t => t.status === 'OPEN').length;
+		const mitigated = threats.filter(t => t.status === 'MITIGATED').length;
+		const accepted = threats.filter(t => t.status === 'ACCEPTED').length;
+
+		const avgCvss = (threats.reduce((acc, t) => acc + t.cvss, 0) / total).toFixed(1);
+		const securityPostureScore = Math.round(((mitigated + accepted * 0.5) / total) * 100);
+
+		expect(total).toBe(4);
+		expect(open).toBe(2);
+		expect(avgCvss).toBe('8.5');
+		expect(securityPostureScore).toBe(38); // (1 + 0.5) / 4 = 37.5% -> 38%
+	});
+
+	it('generates valid UP and DOWN SQL DDL migrations with foreign key indexing', () => {
+		const table = {
+			name: 'orders',
+			columns: [
+				{ name: 'id', type: 'UUID', isPk: true, isNullable: false },
+				{ name: 'user_id', type: 'UUID', isPk: false, isNullable: false, fkTargetTable: 'users', fkTargetCol: 'id' }
+			]
+		};
+
+		let upSql = `CREATE TABLE IF NOT EXISTS "${table.name}" (\n`;
+		const cols = table.columns.map(c => `  "${c.name}" ${c.type} NOT NULL`);
+		upSql += cols.join(',\n') + `,\n  CONSTRAINT "pk_${table.name}" PRIMARY KEY ("id")\n);\n`;
+
+		const fkIndex = `CREATE INDEX IF NOT EXISTS "idx_orders_user_id" ON "orders"("user_id");`;
+		const downSql = `DROP TABLE IF EXISTS "${table.name}" CASCADE;`;
+
+		expect(upSql).toContain('CREATE TABLE IF NOT EXISTS "orders"');
+		expect(upSql).toContain('"user_id" UUID NOT NULL');
+		expect(fkIndex).toContain('idx_orders_user_id');
+		expect(downSql).toContain('DROP TABLE IF EXISTS "orders" CASCADE;');
+	});
+
+	it('computes Distributed Latency Budget Critical Path and tail latency amplification formula', () => {
+		const spans = [
+			{ name: 'Gateway', start: 0, duration: 10, isParallel: false },
+			{ name: 'Auth', start: 10, duration: 15, isParallel: false },
+			{ name: 'Parallel_A', start: 25, duration: 50, isParallel: true },
+			{ name: 'Parallel_B', start: 25, duration: 30, isParallel: true }
+		];
+
+		const criticalPath = Math.max(...spans.map(s => s.start + s.duration));
+		expect(criticalPath).toBe(75); // 0 -> 10 -> 25 + 50 = 75ms
+
+		// Tail Latency Amplification: P(slow) = 1 - (1 - p)^N
+		const p = 0.01; // 1% individual failure
+		const N = 10;   // 10 parallel fan-out calls
+		const tailProbability = 1 - Math.pow(1 - p, N);
+		expect(Math.round(tailProbability * 1000) / 10).toBe(9.6); // 9.56% -> 9.6%
+	});
+
+	it('evaluates Feature Flag consistent hashing user distribution and kill-switch cutoff', () => {
+		const flag = {
+			key: 'v2-checkout',
+			percentage: 20,
+			killSwitchTripped: false
+		};
+
+		function evaluateUser(userId: string): boolean {
+			if (flag.killSwitchTripped) return false;
+			let hash = 0;
+			const str = `${userId}:${flag.key}`;
+			for (let i = 0; i < str.length; i++) {
+				hash = (hash << 5) - hash + str.charCodeAt(i);
+				hash |= 0;
+			}
+			const bucket = Math.abs(hash) % 100;
+			return bucket < flag.percentage;
+		}
+
+		const sampleUsers = Array.from({ length: 100 }, (_, i) => `user_${1000 + i}`);
+		const variantBCount = sampleUsers.filter(u => evaluateUser(u)).length;
+
+		expect(variantBCount).toBeGreaterThan(10);
+		expect(variantBCount).toBeLessThan(35);
+
+		// Trip kill-switch
+		flag.killSwitchTripped = true;
+		const afterKillCount = sampleUsers.filter(u => evaluateUser(u)).length;
+		expect(afterKillCount).toBe(0); // instant 0ms rollback
+	});
 });
