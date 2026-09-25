@@ -203,9 +203,9 @@
 			{/each}
 		</nav>
 		<div class="sidebar-footer">
-			<a href="/" class="back-link">
+			<a href="/tracks" class="back-link">
 				<Icon name="chevron-left" size={14} />
-				<span>Back to Site</span>
+				<span>Ke LMS & Studios</span>
 			</a>
 		</div>
 	</aside>
@@ -238,6 +238,9 @@
 					{/if}
 				</h1>
 				<div class="header-actions">
+					<a href="/tracks" class="header-lms-pill mono">
+						← LMS & Studios
+					</a>
 					{#if headerActions}
 						{@render headerActions()}
 					{/if}
@@ -520,6 +523,21 @@
 		align-items: center;
 		gap: 8px;
 		flex-shrink: 0;
+	}
+
+	.header-lms-pill {
+		font-size: 11.5px;
+		font-weight: 700;
+		color: #ffffff !important;
+		background: rgba(255, 255, 255, 0.16);
+		border: 1px solid rgba(255, 255, 255, 0.3);
+		padding: 5px 10px;
+		border-radius: 4px;
+		text-decoration: none !important;
+		transition: background 0.15s ease;
+	}
+	.header-lms-pill:hover {
+		background: rgba(255, 255, 255, 0.28);
 	}
 
 	.main-content {

@@ -584,6 +584,29 @@
 		color: var(--text);
 	}
 
+	/* Admin backoffice quick bridge */
+	.admin-quick-strip {
+		padding: 2px 8px 6px;
+	}
+
+	.admin-quick-btn {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		background: #1e3a5f;
+		color: #ffffff !important;
+		font-size: 11px;
+		font-weight: 700;
+		padding: 5px 8px;
+		border-radius: 4px;
+		text-decoration: none !important;
+		transition: background 0.15s ease;
+	}
+
+	.admin-quick-btn:hover {
+		background: #0f172a;
+	}
+
 	/* Action buttons row */
 	.sidebar-actions {
 		display: flex;

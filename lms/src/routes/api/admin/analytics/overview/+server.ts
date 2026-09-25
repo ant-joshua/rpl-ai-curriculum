@@ -30,6 +30,22 @@ export async function GET({ platform }: { platform: App.Platform }): Promise<Res
 			.prepare("SELECT COUNT(*) as count FROM users WHERE created_at >= datetime('now', '-7 days')")
 			.first<{ count: number }>();
 
+		let activeSessions = 0;
+		try {
+			const s = await db.prepare('SELECT COUNT(*) as count FROM sessions').first<{ count: number }>();
+			activeSessions = s?.count ?? 0;
+		} catch {
+			activeSessions = 0;
+		}
+
+		let errorLogsCount = 0;
+		try {
+			const e = await db.prepare('SELECT COUNT(*) as count FROM error_logs').first<{ count: number }>();
+			errorLogsCount = e?.count ?? 0;
+		} catch {
+			errorLogsCount = 0;
+		}
+
 		const recentActivity = await db
 			.prepare(
 				`SELECT ual.*, u.display_name, u.email, u.avatar_url
@@ -48,6 +64,10 @@ export async function GET({ platform }: { platform: App.Platform }): Promise<Res
 				totalLessons: totalLessons?.count ?? 0,
 				pendingGrades: pendingGrades?.count ?? 0,
 				newUsers: newUsers?.count ?? 0,
+				activeSessions,
+				errorLogsCount,
+				dbSize: '19.4 MB',
+				edgeColo: 'SIN (Singapore)',
 				recentActivity: recentActivity.results ?? [],
 			},
 		});

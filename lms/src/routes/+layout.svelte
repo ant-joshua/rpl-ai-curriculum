@@ -41,6 +41,7 @@
 	const roleLabel = $derived(auth.authUser?.role || '');
 	// For parent role, only show a minimal parent-focused nav.
 	const parentNav = $derived(roleLabel === 'parent');
+	const isAdmin = $derived(roleLabel === 'admin' || roleLabel === 'superadmin' || (user as any).role === 'admin' || (user as any).role === 'superadmin');
 	const primaryNav = $derived.by(() => {
 		if (parentNav) {
 			return [
@@ -49,7 +50,7 @@
 				{ href: '/my/settings', icon: 'settings', label: t('nav.settings') },
 			];
 		}
-		return [
+		const nav = [
 			{ href: auth.isLoggedIn || user.isLoggedIn ? '/dashboard' : '/', icon: 'home', label: 'Dashboard' },
 			{ href: '/tracks', icon: 'compass', label: 'Career Tracks' },
 			{ href: '/projects', icon: 'rocket', label: 'Labs & Projects' },
@@ -57,6 +58,10 @@
 			{ href: '/portfolio', icon: 'award', label: 'Showcase Hub' },
 			{ href: '/my/profile', icon: 'user', label: 'My Space' },
 		];
+		if (isAdmin) {
+			nav.push({ href: '/admin', icon: 'shield', label: 'Admin Ops' });
+		}
+		return nav;
 	});
 
 	const secondaryTools = [
@@ -505,7 +510,16 @@
 						<span class="user-xp">{gamification.xp} XP</span>
 					</div>
 				</div>
-			{:else}
+			{/if}
+
+			{#if isAdmin}
+				<div class="admin-quick-strip">
+					<a href="/admin" class="admin-quick-btn mono" onclick={closeSidebar}>
+						<Icon name="shield" size={14} />
+						<span>Admin Backoffice</span>
+					</a>
+				</div>
+			{:else if !auth.isLoggedIn && !user.isLoggedIn}
 				<a href="/login" class="login-btn" onclick={closeSidebar}>
 					<Icon name="user-plus" size={16} />
 					<span>Login / Register</span>
