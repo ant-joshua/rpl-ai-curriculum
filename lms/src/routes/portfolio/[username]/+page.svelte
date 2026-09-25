@@ -25,6 +25,33 @@
 		toast.success('Badge Markdown disalin! Tempelkan ke README GitHub Anda.');
 	}
 
+	function copyCandidateDossier() {
+		if (!portfolio?.user) return;
+		const u = portfolio.user;
+		const docs = portfolio.documents || [];
+		const skills = portfolio.skills || [];
+		const xp = portfolio.xp || 0;
+		const origin = window.location.origin;
+
+		const md = `### 📋 Engineer Candidate Profile Dossier
+**Candidate:** ${u.name || u.username} (@${u.username})
+**Headline:** ${u.headline || 'Software & Systems Architect'}
+**Total Engineering XP:** ${xp.toLocaleString()} XP
+**Direct Portfolio:** ${origin}/portfolio/${u.username}
+
+#### 🛠️ Core Competencies & Skills
+${skills.map((s: string) => `- ${s}`).join('\n') || '- Software Engineering'}
+
+#### 📂 Verified Proof of Work Artifacts (${docs.length})
+${docs.map((d: any) => `- **${d.title}** (${d.category || 'PROJECT'})\n  - Evidence: [View Artifact](${origin}${d.documentUrl})`).join('\n') || '- None'}
+
+---
+*Verified via NextWork LMS Engineering Registry*`;
+
+		navigator.clipboard.writeText(md);
+		toast.success('Dossier Markdown recruiter berhasil disalin untuk ATS / Slack!');
+	}
+
 	interface DayCell {
 		date: string;
 		count: number;
@@ -143,6 +170,9 @@
 			<a href="/portfolio/{portfolio?.user?.username}/dossier" class="btn-dossier">
 				🏛️ Recruiter Dossier
 			</a>
+			<button class="btn-dossier-md" onclick={copyCandidateDossier} title="Salin ringkasan kandidat format Markdown untuk ATS / Notion / Slack">
+				📋 Copy MD Dossier
+			</button>
 		</div>
 	</header>
 
@@ -423,6 +453,25 @@
 
 	.btn-dossier:hover {
 		background: #142841;
+	}
+
+	.btn-dossier-md {
+		background: #f8f6f1;
+		color: #1e3a5f;
+		border: 1px solid #1e3a5f;
+		padding: 0.7rem 1.1rem;
+		border-radius: 6px;
+		font-size: 0.88rem;
+		font-weight: 700;
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		transition: all 0.15s ease;
+	}
+
+	.btn-dossier-md:hover {
+		background: #1e3a5f;
+		color: #ffffff;
 	}
 
 	/* Heatmap Section */

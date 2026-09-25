@@ -208,6 +208,10 @@
 | FE-1815 | Recruiter Candidate Outreach & Direct Inquiry | ✅ | `explore/talent`, `api/explore/talent/[userId]/inquire` | `recruiter_inquiries`, modal outreach, in-app notifications |
 | FE-1816 | Interactive Mock Architecture Defense Simulator | ✅ | `api/learnlists/[slug]/defense`, `explore/learnlists/[slug]` | Zero-risk practice mode for defense questions without cooldown or record alter |
 | FE-1817 | LearnList Track Hall of Fame / Top Defenders Ranking | ✅ | `api/learnlists/[slug]`, `explore/learnlists/[slug]` | Live ranking of top 5 highest-scoring defenders for each track |
+| FE-1818 | Candidate Inquiries Pipeline & Dashboard Inbox | ✅ | `api/my/inquiries`, `my/dashboard` | Candidate inquiry lifecycle (`pending`, `contacted`, `archived`) with 1-click email response |
+| FE-1819 | Public Talent Feed JSON v1.1 & RSS 2.0 | ✅ | `api/explore/talent/feed.json`, `api/explore/talent/feed.xml` | Standard syndication feeds for automated ATS scrapers and recruiter RSS readers |
+| FE-1820 | Architecture Decision Record (ADR) Trade-Off Matrix | ✅ | `explore/learnlists/[slug]` | Interactive matrix with category filters, quantitative cold-start/p95/cost metrics, and markdown export |
+| FE-1821 | 1-Click Recruiter Markdown Technical Dossier Exporter | ✅ | `verify/pow/[docId]`, `portfolio/[username]` | Copy structured candidate briefing with SHA-256 hash, defense audit score, and evidence links |
 
 ---
 

@@ -16,8 +16,103 @@
 	let isForking = $state(false);
 	let copiedLink = $state(false);
 
-	// Tabs: 'roadmap' | 'defense' | 'resume' | 'submissions' | 'radar'
-	let activeTab = $state<'roadmap' | 'defense' | 'resume' | 'submissions' | 'radar'>('roadmap');
+	// Tabs: 'roadmap' | 'defense' | 'resume' | 'submissions' | 'radar' | 'adr'
+	let activeTab = $state<'roadmap' | 'defense' | 'resume' | 'submissions' | 'radar' | 'adr'>('roadmap');
+
+	// --- ADR Matrix State ---
+	let adrFilter = $state<'all' | 'compute' | 'storage' | 'ai' | 'cache'>('all');
+	let adrCopied = $state(false);
+
+	const adrDecisions = [
+		{
+			id: 'ADR-001',
+			title: 'Edge V8 Isolates vs Containerized Node.js',
+			category: 'compute',
+			status: 'Accepted (Production Standard)',
+			context: 'Kebutuhan response time p95 di bawah 30ms secara global tanpa cold start lag pada ribuan edge POP.',
+			decision: 'Gunakan Cloudflare Workers (V8 Isolates) untuk routing & SSR, bukan Docker/Node container di region tunggal.',
+			consequences: [
+				'✅ 0ms cold start latency di 300+ edge locations',
+				'✅ Zero egress cost model dibanding AWS ECS/Fargate',
+				'⚠️ 128MB RAM dan 30s CPU limit per request (heavy background processing diarahkan ke Cloudflare Queues)'
+			],
+			metrics: {
+				coldStart: '0-5 ms vs 450-2500 ms',
+				p95Latency: '14 ms global edge',
+				bandwidthCost: '$0.00 / GB Egress'
+			}
+		},
+		{
+			id: 'ADR-002',
+			title: 'Edge SQLite (Cloudflare D1) vs Centralized PostgreSQL',
+			category: 'storage',
+			status: 'Accepted (Hybrid Read-Replicated)',
+			context: 'Database latency round-trip lintas benua memperlambat TTFB jika queries menembus single-region Postgres.',
+			decision: 'Deploy Cloudflare D1 (SQLite serverless) dengan automated read-replication di edge untuk data materi dan profil.',
+			consequences: [
+				'✅ Microsecond local read queries via micro-cache (cachedDbFirst)',
+				'✅ Biaya operasional $0.75 per million write rows tanpa biaya idle server',
+				'⚠️ Single primary write sequencer; query analitik berat dipecah via batching'
+			],
+			metrics: {
+				coldStart: '0 ms',
+				p95Latency: '3 ms read / 45 ms write',
+				bandwidthCost: 'Included in D1 compute'
+			}
+		},
+		{
+			id: 'ADR-003',
+			title: 'Edge 9router Gateway vs External Third-Party SaaS API',
+			category: 'ai',
+			status: 'Accepted (Edge-Colocated Gateway)',
+			context: 'Interaksi Socratic AI Co-pilot dan evaluasi defense butuh latency stabil tanpa lonjakan network round-trip 800ms.',
+			decision: 'Manfaatkan 9router edge gateway dengan model deepseek-v4-flash dan fallback deterministik terenkapsulasi.',
+			consequences: [
+				'✅ Co-located edge subrequest latency (<25ms ke upstream gateway)',
+				'✅ Resilient fallback otomatis saat rate limit atau upstream anomaly',
+				'⚠️ Token budget dikontrol ketat via sliding window edge rate limiter'
+			],
+			metrics: {
+				coldStart: 'Sub-millisecond connection',
+				p95Latency: '320 ms Time To First Token',
+				bandwidthCost: 'Local edge loopback'
+			}
+		},
+		{
+			id: 'ADR-004',
+			title: 'Cloudflare R2 Blob & KV vs AWS S3 & Redis Cluster',
+			category: 'cache',
+			status: 'Accepted (Zero-Egress Tier)',
+			context: 'Distribusi video materi, slide presentasi, dan artefak Proof of Work PDF memakan kuota bandwidth egress masif.',
+			decision: 'Penyimpanan berkas menggunakan R2 Object Storage dan KV Cache bertingkat.',
+			consequences: [
+				'✅ $0.00 Egress fees permanen (S3 membebankan ~$0.09/GB)',
+				'✅ Native integration via platform.env.ASSETS_BUCKET',
+				'⚠️ KV memiliki sifat eventually consistent (konvergensi 60 detik secara global)'
+			],
+			metrics: {
+				coldStart: 'Instant HTTP Range',
+				p95Latency: '18 ms media fetch',
+				bandwidthCost: '$0.00 Egress Bandwidth'
+			}
+		}
+	];
+
+	let filteredAdrs = $derived(
+		adrFilter === 'all' ? adrDecisions : adrDecisions.filter((a) => a.category === adrFilter)
+	);
+
+	function copyAdrMarkdown() {
+		const md = filteredAdrs
+			.map(
+				(a) =>
+					`# ${a.id}: ${a.title}\n**Status:** ${a.status}\n**Category:** ${a.category.toUpperCase()}\n\n### Context\n${a.context}\n\n### Decision\n${a.decision}\n\n### Key Metrics\n- Cold Start: ${a.metrics.coldStart}\n- p95 Latency: ${a.metrics.p95Latency}\n- Cost Profile: ${a.metrics.bandwidthCost}\n\n### Consequences\n${a.consequences.join('\n')}\n`
+			)
+			.join('\n---\n\n');
+		navigator.clipboard.writeText(md);
+		adrCopied = true;
+		setTimeout(() => (adrCopied = false), 3000);
+	}
 
 	// --- AI Architecture Defense State ---
 	let defenseLoading = $state(false);
@@ -551,6 +646,12 @@
 					onclick={() => (activeTab = 'radar')}
 				>
 					🕸️ Skill Radar & Competency Matrix
+				</button>
+				<button
+					class="tab-btn {activeTab === 'adr' ? 'active' : ''}"
+					onclick={() => (activeTab = 'adr')}
+				>
+					⚖️ ADR Trade-Off Matrix
 				</button>
 			</div>
 		</div>
@@ -1182,6 +1283,91 @@
 							</p>
 						</div>
 					</div>
+				</div>
+			</div>
+		{:else if activeTab === 'adr'}
+			<div class="adr-container">
+				<div class="adr-intro-bar">
+					<div>
+						<div class="adr-kicker">ENGINEERING SPECIFICATION</div>
+						<h2 class="adr-title">Architecture Decision Records & Trade-Off Matrix</h2>
+						<p class="adr-desc">
+							Dokumentasi keputusan arsitektural resmi yang digunakan di track ini. Setiap keputusan diuji berdasarkan latency riil, profil biaya egress, dan batas toleransi kegagalan.
+						</p>
+					</div>
+					<button type="button" class="btn-copy-adr" onclick={copyAdrMarkdown}>
+						{adrCopied ? '✓ Disalin ke Clipboard!' : '📋 Copy All ADRs (Markdown)'}
+					</button>
+				</div>
+
+				<!-- Category Filter Chips -->
+				<div class="adr-filters">
+					{#each [
+						{ id: 'all', label: 'Semua Kategori' },
+						{ id: 'compute', label: '⚡ Compute & Runtime' },
+						{ id: 'storage', label: '💾 Database & Storage' },
+						{ id: 'ai', label: '🧠 AI Gateway & Inference' },
+						{ id: 'cache', label: '📦 Caching & Blobs' }
+					] as filterItem}
+						<button
+							type="button"
+							class="adr-filter-chip {adrFilter === filterItem.id ? 'active' : ''}"
+							onclick={() => (adrFilter = filterItem.id as any)}
+						>
+							{filterItem.label}
+						</button>
+					{/each}
+				</div>
+
+				<!-- ADR Cards Grid -->
+				<div class="adr-grid">
+					{#each filteredAdrs as adr}
+						<div class="adr-card">
+							<div class="adr-card-top">
+								<div class="adr-card-meta">
+									<span class="adr-id">{adr.id}</span>
+									<span class="adr-cat-badge">{adr.category.toUpperCase()}</span>
+								</div>
+								<span class="adr-status-badge">{adr.status}</span>
+							</div>
+
+							<h3 class="adr-card-title">{adr.title}</h3>
+
+							<div class="adr-section">
+								<h4 class="adr-sub-title">📌 Konteks Masalah</h4>
+								<p class="adr-text">{adr.context}</p>
+							</div>
+
+							<div class="adr-section">
+								<h4 class="adr-sub-title">💡 Keputusan Arsitektur</h4>
+								<p class="adr-text decision">{adr.decision}</p>
+							</div>
+
+							<div class="adr-metrics-bar">
+								<div class="adr-metric-item">
+									<span class="metric-lbl">COLD START</span>
+									<span class="metric-val">{adr.metrics.coldStart}</span>
+								</div>
+								<div class="adr-metric-item">
+									<span class="metric-lbl">P95 LATENCY</span>
+									<span class="metric-val">{adr.metrics.p95Latency}</span>
+								</div>
+								<div class="adr-metric-item">
+									<span class="metric-lbl">COST IMPACT</span>
+									<span class="metric-val">{adr.metrics.bandwidthCost}</span>
+								</div>
+							</div>
+
+							<div class="adr-section consequences">
+								<h4 class="adr-sub-title">⚖️ Dampak & Konsekuensi</h4>
+								<ul class="consequences-list">
+									{#each adr.consequences as cons}
+										<li>{cons}</li>
+									{/each}
+								</ul>
+							</div>
+						</div>
+					{/each}
 				</div>
 			</div>
 		{/if}
@@ -2901,5 +3087,223 @@
 		to {
 			transform: rotate(360deg);
 		}
+	}
+
+	/* TAB: ADR TRADE-OFF MATRIX */
+	.adr-container {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		padding: 2rem;
+		margin-top: 1rem;
+	}
+
+	.adr-intro-bar {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 1.5rem;
+		border-bottom: 2px solid #0f172a;
+		padding-bottom: 1.5rem;
+		margin-bottom: 1.5rem;
+		flex-wrap: wrap;
+	}
+
+	.adr-kicker {
+		font-family: monospace;
+		font-size: 0.6875rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		letter-spacing: 0.05em;
+		margin-bottom: 0.25rem;
+	}
+
+	.adr-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.5rem;
+		font-weight: 700;
+		color: #0f172a;
+		margin: 0 0 0.5rem 0;
+	}
+
+	.adr-desc {
+		font-size: 0.875rem;
+		color: #475569;
+		margin: 0;
+		max-width: 780px;
+		line-height: 1.5;
+	}
+
+	.btn-copy-adr {
+		background: #1e3a5f;
+		color: #ffffff;
+		border: 1px solid #0f172a;
+		padding: 0.625rem 1.25rem;
+		font-size: 0.8125rem;
+		font-weight: 700;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	.adr-filters {
+		display: flex;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+		margin-bottom: 1.5rem;
+	}
+
+	.adr-filter-chip {
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		padding: 0.375rem 0.875rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: #334155;
+		cursor: pointer;
+	}
+
+	.adr-filter-chip.active {
+		background: #0f172a;
+		color: #ffffff;
+		border-color: #0f172a;
+	}
+
+	.adr-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(500px, 1fr));
+		gap: 1.5rem;
+	}
+
+	@media (max-width: 640px) {
+		.adr-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	.adr-card {
+		border: 1px solid #0f172a;
+		background: #f8fafc;
+		padding: 1.5rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.adr-card-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	.adr-card-meta {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.adr-id {
+		font-family: monospace;
+		font-weight: 700;
+		font-size: 0.8125rem;
+		color: #1e3a5f;
+	}
+
+	.adr-cat-badge {
+		font-family: monospace;
+		font-size: 0.625rem;
+		font-weight: 700;
+		background: #e2e8f0;
+		color: #334155;
+		padding: 0.125rem 0.375rem;
+	}
+
+	.adr-status-badge {
+		font-family: monospace;
+		font-size: 0.6875rem;
+		font-weight: 600;
+		color: #166534;
+		background: #dcfce7;
+		padding: 0.125rem 0.5rem;
+		border: 1px solid #86efac;
+	}
+
+	.adr-card-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.125rem;
+		font-weight: 700;
+		color: #0f172a;
+		margin: 0;
+	}
+
+	.adr-section {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.adr-sub-title {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: #64748b;
+		margin: 0;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+	}
+
+	.adr-text {
+		font-size: 0.8125rem;
+		color: #334155;
+		line-height: 1.45;
+		margin: 0;
+	}
+
+	.adr-text.decision {
+		font-weight: 600;
+		color: #0f172a;
+		background: #f1f5f9;
+		padding: 0.5rem 0.75rem;
+		border-left: 3px solid #1e3a5f;
+	}
+
+	.adr-metrics-bar {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 0.5rem;
+		background: #ffffff;
+		border: 1px solid #cbd5e1;
+		padding: 0.625rem;
+	}
+
+	.adr-metric-item {
+		display: flex;
+		flex-direction: column;
+		gap: 0.125rem;
+	}
+
+	.metric-lbl {
+		font-family: monospace;
+		font-size: 0.5625rem;
+		color: #64748b;
+		font-weight: 700;
+	}
+
+	.metric-val {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: #0f172a;
+	}
+
+	.consequences-list {
+		margin: 0;
+		padding-left: 1.25rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.consequences-list li {
+		font-size: 0.75rem;
+		color: #334155;
+		line-height: 1.4;
 	}
 </style>

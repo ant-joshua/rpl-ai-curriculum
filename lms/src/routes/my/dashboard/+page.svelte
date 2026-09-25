@@ -63,9 +63,50 @@
 		}
 	}
 
+	// Inquiries Pipeline
+	let inquiries = $state<any[]>([]);
+	let loadingInquiries = $state(false);
+
+	async function loadInquiries() {
+		loadingInquiries = true;
+		try {
+			const res = await fetch('/api/my/inquiries', {
+				headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` }
+			});
+			const json = await res.json().catch(() => null);
+			if (json?.success) {
+				inquiries = json.data || [];
+			}
+		} catch {
+			// ignore
+		} finally {
+			loadingInquiries = false;
+		}
+	}
+
+	async function updateInquiryStatus(inquiryId: string, status: string) {
+		try {
+			const res = await fetch('/api/my/inquiries', {
+				method: 'PATCH',
+				headers: {
+					'Content-Type': 'application/json',
+					'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
+				},
+				body: JSON.stringify({ inquiryId, status })
+			});
+			const json = await res.json().catch(() => null);
+			if (json?.success) {
+				inquiries = inquiries.map((inq) => (inq.id === inquiryId ? { ...inq, status } : inq));
+			}
+		} catch {
+			// ignore
+		}
+	}
+
 	onMount(() => {
 		if (!browser) return;
 		claimDailyLogin();
+		loadInquiries();
 	});
 
 	async function claimDailyLogin() {
@@ -220,6 +261,61 @@
 		<StatCard icon="⭐" value={totalXp} label="Total XP" color="var(--warning)" delay={0.2} />
 		<StatCard icon="🔥" value={currentStreak} label="Streak belajar" color="var(--danger)" delay={0.25} />
 	</section>
+
+	<!-- Recruiter Inquiries Pipeline -->
+	{#if inquiries.length > 0}
+		<section class="inquiries-section">
+			<div class="inquiries-header">
+				<div class="ih-left">
+					<span class="badge-recruiter">💼 RECRUITER OUTREACH</span>
+					<h2>Undangan Interview & Peluang Karir ({inquiries.length})</h2>
+				</div>
+			</div>
+			<div class="inquiries-grid">
+				{#each inquiries as inq}
+					<div class="inquiry-card {inq.status}">
+						<div class="inq-top">
+							<div class="inq-company-info">
+								<span class="inq-company">{inq.company_name}</span>
+								<span class="inq-role">{inq.target_role}</span>
+							</div>
+							<span class="inq-badge {inq.status}">{inq.status.toUpperCase()}</span>
+						</div>
+						<p class="inq-msg">"{inq.message}"</p>
+						<div class="inq-bottom">
+							<span class="inq-author">👤 {inq.recruiter_name} ({inq.recruiter_email})</span>
+							<div class="inq-btns">
+								<a
+									href={`mailto:${inq.recruiter_email}?subject=Re: Peluang ${encodeURIComponent(inq.target_role)} di ${encodeURIComponent(inq.company_name)}`}
+									class="inq-act reply"
+								>
+									✉️ Balas Email
+								</a>
+								{#if inq.status === 'pending'}
+									<button
+										type="button"
+										class="inq-act confirm"
+										onclick={() => updateInquiryStatus(inq.id, 'contacted')}
+									>
+										✓ Dihubungi
+									</button>
+								{/if}
+								{#if inq.status !== 'archived'}
+									<button
+										type="button"
+										class="inq-act archive"
+										onclick={() => updateInquiryStatus(inq.id, 'archived')}
+									>
+										📁 Arsip
+									</button>
+								{/if}
+							</div>
+						</div>
+					</div>
+				{/each}
+			</div>
+		</section>
+	{/if}
 
 	<!-- Grid: Courses + Side panel -->
 	<!-- XP Progress Ring widget -->
@@ -631,6 +727,160 @@
 	}
 	@media (max-width: 500px) {
 		.overview-cards { grid-template-columns: repeat(2, 1fr); }
+	}
+
+	/* Recruiter Inquiries Pipeline */
+	.inquiries-section {
+		margin-bottom: 28px;
+		background: #ffffff;
+		border: 2px solid #0f172a;
+		padding: 20px;
+	}
+
+	.inquiries-header {
+		margin-bottom: 16px;
+		border-bottom: 1px solid #ded8cc;
+		padding-bottom: 12px;
+	}
+
+	.badge-recruiter {
+		display: inline-block;
+		font-family: monospace;
+		font-size: 11px;
+		font-weight: 700;
+		color: #1e3a5f;
+		background: #f1f5f9;
+		padding: 2px 6px;
+		border: 1px solid #cbd5e1;
+		margin-bottom: 4px;
+	}
+
+	.inquiries-header h2 {
+		margin: 0;
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 20px;
+		color: #0f172a;
+	}
+
+	.inquiries-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+		gap: 16px;
+	}
+
+	.inquiry-card {
+		border: 1px solid #0f172a;
+		background: #f8fafc;
+		padding: 16px;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+	}
+
+	.inquiry-card.contacted {
+		border-left: 4px solid #2d7a4f;
+		background: #f0fdf4;
+	}
+
+	.inquiry-card.archived {
+		opacity: 0.65;
+		border-left: 4px solid #64748b;
+	}
+
+	.inq-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 8px;
+		margin-bottom: 10px;
+	}
+
+	.inq-company {
+		display: block;
+		font-weight: 700;
+		font-size: 15px;
+		color: #0f172a;
+	}
+
+	.inq-role {
+		display: block;
+		font-size: 12px;
+		font-family: monospace;
+		color: #1e3a5f;
+	}
+
+	.inq-badge {
+		font-family: monospace;
+		font-size: 10px;
+		font-weight: 700;
+		padding: 2px 6px;
+		border: 1px solid #0f172a;
+		background: #fef08a;
+		color: #854d0e;
+	}
+
+	.inq-badge.contacted {
+		background: #bbf7d0;
+		color: #166534;
+	}
+
+	.inq-badge.archived {
+		background: #e2e8f0;
+		color: #475569;
+	}
+
+	.inq-msg {
+		font-size: 13px;
+		line-height: 1.5;
+		color: #334155;
+		font-style: italic;
+		margin: 0 0 14px 0;
+	}
+
+	.inq-bottom {
+		border-top: 1px dashed #cbd5e1;
+		padding-top: 10px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.inq-author {
+		font-size: 11px;
+		color: #64748b;
+	}
+
+	.inq-btns {
+		display: flex;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+
+	.inq-act {
+		padding: 5px 10px;
+		font-size: 11px;
+		font-weight: 600;
+		cursor: pointer;
+		text-decoration: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		border: 1px solid #0f172a;
+	}
+
+	.inq-act.reply {
+		background: #1e3a5f;
+		color: #ffffff;
+	}
+
+	.inq-act.confirm {
+		background: #2d7a4f;
+		color: #ffffff;
+	}
+
+	.inq-act.archive {
+		background: #ffffff;
+		color: #64748b;
 	}
 
 /* XP Ring widget */

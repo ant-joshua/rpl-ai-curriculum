@@ -130,6 +130,8 @@
 	<meta name="description" content="Discover verified software engineering talent with cryptographically verified Proof of Work and oral architecture defense scores." />
 	<meta property="og:title" content="Verified Talent Directory · NextWork" />
 	<meta property="og:description" content="Discover verified software engineering talent with cryptographically verified Proof of Work and oral architecture defense scores." />
+	<link rel="alternate" type="application/feed+json" title="Verified Talent JSON Feed" href="/api/explore/talent/feed.json" />
+	<link rel="alternate" type="application/rss+xml" title="Verified Talent RSS Feed" href="/api/explore/talent/feed.xml" />
 </svelte:head>
 
 <div class="talent-page">
@@ -210,6 +212,14 @@
 	<section class="talent-content">
 		<div class="results-meta">
 			<span class="results-count">Menampilkan <strong>{candidates.length}</strong> kandidat builder</span>
+			<div class="feed-links">
+				<a href="/api/explore/talent/feed.json" target="_blank" class="feed-pill json" title="JSON Feed v1.1 untuk ATS Crawler">
+					<span class="feed-dot"></span> JSON Feed
+				</a>
+				<a href="/api/explore/talent/feed.xml" target="_blank" class="feed-pill rss" title="RSS 2.0 Feed untuk Headhunter & Reader">
+					<span class="feed-dot"></span> RSS Feed
+				</a>
+			</div>
 		</div>
 
 		{#if candidates.length === 0}
@@ -587,6 +597,52 @@
 		margin-bottom: 1rem;
 		font-size: 0.875rem;
 		color: #64748b;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+	}
+
+	.feed-links {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.feed-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		font-family: monospace;
+		font-size: 0.6875rem;
+		font-weight: 700;
+		padding: 0.25rem 0.5rem;
+		border: 1px solid #0f172a;
+		text-decoration: none;
+		color: #0f172a;
+		background: #ffffff;
+	}
+
+	.feed-pill.json {
+		background: #f8fafc;
+	}
+
+	.feed-pill.rss {
+		background: #fffbeb;
+		border-color: #d97706;
+		color: #92400e;
+	}
+
+	.feed-dot {
+		width: 6px;
+		height: 6px;
+		background: #22c55e;
+		display: inline-block;
+	}
+
+	.feed-pill.rss .feed-dot {
+		background: #f59e0b;
 	}
 
 	.candidates-grid {

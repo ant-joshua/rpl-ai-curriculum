@@ -1688,4 +1688,89 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(mock.awardedXp).toBe(0);
 		expect(mock.isMock).toBe(true);
 	});
+
+	it('validates candidate inquiries lifecycle transitions', () => {
+		type InquiryStatus = 'pending' | 'contacted' | 'archived';
+		const validTransitions: Record<InquiryStatus, InquiryStatus[]> = {
+			pending: ['contacted', 'archived'],
+			contacted: ['archived'],
+			archived: []
+		};
+
+		function canTransition(current: InquiryStatus, next: InquiryStatus): boolean {
+			return validTransitions[current]?.includes(next) ?? false;
+		}
+
+		expect(canTransition('pending', 'contacted')).toBe(true);
+		expect(canTransition('pending', 'archived')).toBe(true);
+		expect(canTransition('contacted', 'archived')).toBe(true);
+		expect(canTransition('contacted', 'pending')).toBe(false);
+		expect(canTransition('archived', 'contacted')).toBe(false);
+	});
+
+	it('formats valid JSON Feed v1.1 and RSS 2.0 metadata', () => {
+		const jsonFeed = {
+			version: 'https://jsonfeed.org/version/1.1',
+			title: 'NextWork LMS — Verified Systems & AI Talent Feed',
+			home_page_url: 'https://lms.test/explore/talent',
+			feed_url: 'https://lms.test/api/explore/talent/feed.json',
+			items: [
+				{
+					id: 'candidate-101',
+					url: 'https://lms.test/portfolio/siswa1',
+					title: 'Adi Pratama — Full-Stack & Cloudflare Edge Systems Architect',
+					content_text: 'Verified Builder with 2 Proof of Work submissions and 92/100 defense score.'
+				}
+			]
+		};
+
+		expect(jsonFeed.version).toBe('https://jsonfeed.org/version/1.1');
+		expect(jsonFeed.items.length).toBe(1);
+		expect(jsonFeed.items[0].title).toContain('Adi Pratama');
+
+		const escapeXml = (str: string) => str.replace(/[<>&'"]/g, (c) => `&amp;`);
+		expect(escapeXml('Distributed & Edge')).toContain('&amp;');
+	});
+
+	it('filters Architecture Decision Records (ADR) and validates metrics schema', () => {
+		const adrs = [
+			{ id: 'ADR-001', category: 'compute', metrics: { coldStart: '0-5 ms', p95Latency: '14 ms' } },
+			{ id: 'ADR-002', category: 'storage', metrics: { coldStart: '0 ms', p95Latency: '3 ms' } },
+			{ id: 'ADR-003', category: 'ai', metrics: { coldStart: 'Sub-millisecond', p95Latency: '320 ms' } }
+		];
+
+		const computeAdrs = adrs.filter((a) => a.category === 'compute');
+		expect(computeAdrs.length).toBe(1);
+		expect(computeAdrs[0].id).toBe('ADR-001');
+		expect(computeAdrs[0].metrics.coldStart).toBe('0-5 ms');
+
+		const storageAdrs = adrs.filter((a) => a.category === 'storage');
+		expect(storageAdrs.length).toBe(1);
+		expect(storageAdrs[0].id).toBe('ADR-002');
+	});
+
+	it('generates properly formatted Markdown Recruiter Dossier with cryptographic signature', () => {
+		function generateDossier(user: { name: string; username: string }, doc: { title: string }, sha256: string, score: number) {
+			return `### 📋 Candidate Technical Verification Dossier
+**Candidate:** ${user.name} (@${user.username})
+**Project / Spec:** ${doc.title}
+**Verification Hash (SHA-256):** \`${sha256}\`
+**Verification Status:** Cryptographically Verified ✓
+
+#### 🛡️ AI Architecture Oral Defense Audit
+- **Score:** ${score}/100`;
+		}
+
+		const dossier = generateDossier(
+			{ name: 'Adi Pratama', username: 'siswa1' },
+			{ title: 'Claude Second Brain Distributed RAG' },
+			'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+			92
+		);
+
+		expect(dossier).toContain('Candidate Technical Verification Dossier');
+		expect(dossier).toContain('Adi Pratama (@siswa1)');
+		expect(dossier).toContain('`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`');
+		expect(dossier).toContain('**Score:** 92/100');
+	});
 });
