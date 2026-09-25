@@ -14,6 +14,87 @@
 	// Completed or enrolled tracks
 	let activeTracks = $derived(tracks.filter((t: any) => t.isEnrolled || t.progressPercent > 0));
 
+	// ATS Scanner State
+	let showAtsScanner = $state(false);
+	let targetJdPreset = $state<'goto' | 'shopee' | 'grab' | 'custom'>('goto');
+
+	const JD_PRESETS: Record<string, { role: string; company: string; keywords: { name: string; lab: string; url: string }[] }> = {
+		goto: {
+			role: 'Senior Backend Engineer (High Concurrency & Payments)',
+			company: 'GoTo Financial',
+			keywords: [
+				{ name: 'Distributed Lock', lab: 'Redis Redlock Simulator', url: '/tools/distributed-lock' },
+				{ name: 'Transactional Outbox', lab: 'Outbox Event Publisher', url: '/tools/transactional-outbox' },
+				{ name: 'PostgreSQL & Indexing', lab: 'SQL Plan & Index Advisor', url: '/tools/sql-sandbox' },
+				{ name: 'Kafka & Event-Driven', lab: 'Kafka Stream Simulator', url: '/tools/event-bus' },
+				{ name: 'Idempotency & SLA', lab: 'Money & Temporal Precision Lab', url: '/tools/money-temporal-lab' },
+				{ name: 'Consistent Hashing', lab: 'Dynamo Ring Simulator', url: '/tools/consistent-hashing' },
+				{ name: 'P99 Latency & Resilience', lab: 'Circuit Breaker Lab', url: '/tools/circuit-breaker' }
+			]
+		},
+		shopee: {
+			role: 'Site Reliability & Infrastructure Architect',
+			company: 'Shopee Sea Group',
+			keywords: [
+				{ name: 'L7 DDoS & WAF', lab: 'Layer 7 Botnet Shield', url: '/tools/ddos-shield' },
+				{ name: 'Distributed Tracing (Jaeger)', lab: 'Distributed Trace Analyzer', url: '/tools/trace-analyzer' },
+				{ name: 'Chaos Engineering & MTTR', lab: 'Chaos Latency Injector', url: '/tools/chaos-lab' },
+				{ name: 'Load Testing (k6/wrk)', lab: 'In-Browser Load Bench', url: '/tools/load-bench' },
+				{ name: 'Database Sharding', lab: 'Sharding & Partitioning Visualizer', url: '/tools/sharding-visualizer' },
+				{ name: 'Service Mesh & Canary', lab: 'Envoy Service Mesh Simulator', url: '/tools/service-mesh' }
+			]
+		},
+		grab: {
+			role: 'Lead Cloud Architect (Edge & Realtime)',
+			company: 'Grab Holdings',
+			keywords: [
+				{ name: 'Cloudflare Workers & Edge D1', lab: 'Edge RTT Bench', url: '/tools/edge-bench' },
+				{ name: 'Raft Consensus', lab: 'Raft Leader Election Lab', url: '/tools/raft-simulator' },
+				{ name: 'Geo-Routing & Anycast', lab: 'Geo-DNS Latency Router', url: '/tools/geo-routing' },
+				{ name: 'mTLS Zero Trust', lab: 'Mutual TLS Handshake Inspector', url: '/tools/mtls-simulator' },
+				{ name: 'Rate Limiting (Token Bucket)', lab: 'Leaky & Token Bucket Studio', url: '/tools/rate-limiter' }
+			]
+		}
+	};
+
+	let atsEvaluation = $derived.by(() => {
+		const preset = JD_PRESETS[targetJdPreset];
+		const requiredKeywords = preset ? preset.keywords : [
+			{ name: 'Distributed Systems', lab: 'Whiteboard Studio', url: '/whiteboard' },
+			{ name: 'Cloud Architecture', lab: 'Career Tracks', url: '/tracks' },
+			{ name: 'SQL Optimization', lab: 'SQL Sandbox', url: '/tools/sql-sandbox' }
+		];
+
+		const resumeCorpus = [
+			user.role,
+			...skills.map((s: any) => s.skillName || ''),
+			...documents.map((d: any) => `${d.title} ${d.description || ''} ${d.techStack || ''}`),
+			...activeTracks.map((t: any) => t.title || '')
+		].join(' ').toLowerCase();
+
+		const matched: typeof requiredKeywords = [];
+		const missing: typeof requiredKeywords = [];
+
+		for (const kw of requiredKeywords) {
+			const parts = kw.name.toLowerCase().split(/[\s&()]+/);
+			const hasMatch = parts.some(p => p.length > 2 && resumeCorpus.includes(p));
+			if (hasMatch) {
+				matched.push(kw);
+			} else {
+				missing.push(kw);
+			}
+		}
+
+		const matchScore = Math.round((matched.length / requiredKeywords.length) * 100);
+		return {
+			role: preset?.role || 'Custom Job Description',
+			company: preset?.company || 'Target Employer',
+			matchScore,
+			matched,
+			missing
+		};
+	});
+
 	function handlePrint() {
 		window.print();
 	}
@@ -42,6 +123,9 @@
 			</span>
 		</div>
 		<div class="toolbar-right">
+			<button type="button" class="btn-tool btn-ats" onclick={() => (showAtsScanner = !showAtsScanner)}>
+				🎯 {showAtsScanner ? 'Tutup Scanner ATS' : 'Uji Skor ATS & Matcher'}
+			</button>
 			<button class="btn-tool btn-share" onclick={handleShare}>
 				🔗 Salin Link
 			</button>
@@ -50,6 +134,54 @@
 			</button>
 		</div>
 	</div>
+
+	<!-- Collapsible ATS Keyword Matcher Drawer -->
+	{#if showAtsScanner}
+		<section class="ats-drawer no-print">
+			<div class="ats-drawer-header">
+				<div class="ats-header-left">
+					<span class="ats-tag mono">ATS KEYWORD SCANNER & JD GAP ANALYZER</span>
+					<h3 class="ats-title">Target Lowongan: {atsEvaluation.company} — {atsEvaluation.role}</h3>
+				</div>
+				<div class="ats-score-box">
+					<span class="score-lbl mono">ATS MATCH</span>
+					<strong class="score-val mono" class:text-green={atsEvaluation.matchScore >= 80} class:text-amber={atsEvaluation.matchScore < 80}>{atsEvaluation.matchScore}%</strong>
+				</div>
+			</div>
+
+			<!-- Preset Selector -->
+			<div class="ats-presets-row">
+				<span class="preset-label mono">PILIH TARGET JD:</span>
+				<button type="button" class="btn-preset-pill mono" class:active={targetJdPreset === 'goto'} onclick={() => (targetJdPreset = 'goto')}>GoTo Backend</button>
+				<button type="button" class="btn-preset-pill mono" class:active={targetJdPreset === 'shopee'} onclick={() => (targetJdPreset = 'shopee')}>Shopee SRE</button>
+				<button type="button" class="btn-preset-pill mono" class:active={targetJdPreset === 'grab'} onclick={() => (targetJdPreset = 'grab')}>Grab Cloud</button>
+			</div>
+
+			<!-- Keywords Matched vs Missing Grid -->
+			<div class="ats-grid">
+				<div class="ats-col">
+					<h4 class="col-head text-green">✓ Kata Kunci Lolos ATS ({atsEvaluation.matched.length})</h4>
+					<div class="kw-tags">
+						{#each atsEvaluation.matched as kw}
+							<span class="kw-tag pass mono">✓ {kw.name}</span>
+						{/each}
+					</div>
+				</div>
+
+				<div class="ats-col">
+					<h4 class="col-head text-amber">⚠️ Kata Kunci Belum Ada & Lab Rekomendasi ({atsEvaluation.missing.length})</h4>
+					<div class="missing-list">
+						{#each atsEvaluation.missing as kw}
+							<div class="missing-item">
+								<span class="kw-name mono">✕ {kw.name}</span>
+								<a href={kw.url} class="btn-take-lab">⚡ Kerjakan {kw.lab} →</a>
+							</div>
+						{/each}
+					</div>
+				</div>
+			</div>
+		</section>
+	{/if}
 
 	<!-- Printable Resume Paper Sheet (Academic Flat) -->
 	<main class="resume-sheet">
@@ -523,6 +655,162 @@
 		font-size: 0.85rem;
 		color: #718096;
 		font-style: italic;
+	}
+
+	/* ATS Keyword Matcher Drawer */
+	.btn-ats {
+		background: #1e3a5f;
+		color: #ffffff;
+		border: 1px solid #1e3a5f;
+	}
+	.btn-ats:hover {
+		background: #142840;
+	}
+
+	.ats-drawer {
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		border-left: 4px solid #1e3a5f;
+		border-radius: 6px;
+		padding: 1.25rem;
+		margin-bottom: 1.5rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.ats-drawer-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.ats-tag {
+		font-size: 0.68rem;
+		font-weight: 800;
+		color: #1e3a5f;
+		letter-spacing: 0.05em;
+	}
+
+	.ats-title {
+		font-size: 1rem;
+		font-weight: 800;
+		color: #1e3a5f;
+		margin: 0.2rem 0 0 0;
+	}
+
+	.ats-score-box {
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 0.4rem 0.8rem;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.score-lbl {
+		font-size: 0.65rem;
+		color: #64748b;
+	}
+
+	.score-val {
+		font-size: 1.25rem;
+		font-weight: 900;
+	}
+
+	.ats-presets-row {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+
+	.preset-label {
+		font-size: 0.72rem;
+		font-weight: 800;
+		color: #64748b;
+	}
+
+	.btn-preset-pill {
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		color: #1e3a5f;
+		font-size: 0.75rem;
+		padding: 0.25rem 0.6rem;
+		border-radius: 4px;
+		cursor: pointer;
+	}
+	.btn-preset-pill.active {
+		background: #1e3a5f;
+		color: #fff;
+		border-color: #1e3a5f;
+		font-weight: 700;
+	}
+
+	.ats-grid {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 1.25rem;
+	}
+
+	.col-head {
+		font-size: 0.82rem;
+		font-weight: 800;
+		margin: 0 0 0.6rem 0;
+	}
+
+	.text-green { color: #2d7a4f; }
+	.text-amber { color: #b8860b; }
+
+	.kw-tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+
+	.kw-tag.pass {
+		background: #f0fdf4;
+		border: 1px solid #bbf7d0;
+		color: #166534;
+		font-size: 0.72rem;
+		padding: 0.2rem 0.5rem;
+		border-radius: 3px;
+	}
+
+	.missing-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+
+	.missing-item {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		background: #fff8f8;
+		border: 1px solid #fecaca;
+		border-radius: 4px;
+		padding: 0.35rem 0.6rem;
+	}
+
+	.kw-name {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: #991b1b;
+	}
+
+	.btn-take-lab {
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		text-decoration: underline;
+	}
+
+	@media (max-width: 768px) {
+		.ats-grid {
+			grid-template-columns: 1fr;
+		}
 	}
 
 	/* PRINT STYLES */

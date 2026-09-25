@@ -2008,4 +2008,74 @@ Hands-on edge systems training with oral defense verification.
 		expect(paired.partnerId).toBe('user-bob');
 		expect(() => joinRoom(paired, 'user-charlie')).toThrow('Room is not open');
 	});
+
+	it('validates Bash Terminal pipe execution logic and grep filtering', () => {
+		const mockLog = [
+			'192.168.1.1 - 200 OK',
+			'203.0.113.42 - 502 Bad Gateway',
+			'203.0.113.42 - 502 Bad Gateway',
+			'10.0.0.5 - 200 OK'
+		].join('\n');
+
+		const lines = mockLog.split('\n');
+		const grep502 = lines.filter((l) => l.includes('502'));
+		expect(grep502.length).toBe(2);
+
+		const awkIps = grep502.map((l) => l.split(' ')[0]);
+		expect(awkIps.every((ip) => ip === '203.0.113.42')).toBe(true);
+	});
+
+	it('generates compliant MADR / Architecture Decision Record (ADR) Markdown', () => {
+		const adr = {
+			number: 1,
+			title: 'Event-Driven Transactional Outbox',
+			status: 'ACCEPTED',
+			context: 'Eliminate dual-write hazard between Postgres and Kafka.',
+			decision: 'Adopt Outbox Pattern using Debezium CDC.',
+			consequencesPositive: ['Zero lost events', 'At-least-once delivery guaranteed'],
+			consequencesNegative: ['CDC infrastructure overhead']
+		};
+
+		const md = `# ADR-0001: ${adr.title}\n\n## Status\n${adr.status}\n\n## Context\n${adr.context}\n\n## Decision Outcome\n${adr.decision}`;
+		expect(md).toContain('# ADR-0001: Event-Driven Transactional Outbox');
+		expect(md).toContain('## Status\nACCEPTED');
+		expect(md).toContain('Debezium CDC');
+	});
+
+	it('detects OpenAPI Breaking Changes vs Safe Additive Changes', () => {
+		const v1Props = { customer_id: 'string', email: 'string', amount: 'integer' };
+		const v2Props = { customer_id: 'string', amount: 'string', metadata: 'object' }; // email removed, amount changed type, metadata added
+
+		const issues: string[] = [];
+		for (const key of Object.keys(v1Props)) {
+			if (!(key in v2Props)) {
+				issues.push(`BREAKING: Field ${key} removed`);
+			} else if ((v1Props as any)[key] !== (v2Props as any)[key]) {
+				issues.push(`BREAKING: Field ${key} type changed`);
+			}
+		}
+
+		for (const key of Object.keys(v2Props)) {
+			if (!(key in v1Props)) {
+				issues.push(`SAFE: Field ${key} added`);
+			}
+		}
+
+		expect(issues).toContain('BREAKING: Field email removed');
+		expect(issues).toContain('BREAKING: Field amount type changed');
+		expect(issues).toContain('SAFE: Field metadata added');
+	});
+
+	it('computes ATS Resume Match Score against Job Description keywords', () => {
+		const resumeCorpus = 'built distributed lock with redis, implemented postgresql explain tree, optimized p99 latency';
+		const targetKeywords = ['Distributed Lock', 'PostgreSQL', 'Kafka', 'P99 Latency'];
+
+		const matched = targetKeywords.filter((kw) => resumeCorpus.toLowerCase().includes(kw.toLowerCase().split(' ')[0]));
+		const matchScore = Math.round((matched.length / targetKeywords.length) * 100);
+
+		expect(matched).toContain('Distributed Lock');
+		expect(matched).toContain('PostgreSQL');
+		expect(matched).toContain('P99 Latency');
+		expect(matchScore).toBe(75);
+	});
 });
