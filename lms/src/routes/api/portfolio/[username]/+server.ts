@@ -13,7 +13,7 @@ export async function GET({
 
 		// Find user by username or id
 		let user = await db
-			.prepare('SELECT id, username, display_name, email, avatar, role, created_at FROM users WHERE username = ? OR id = ?')
+			.prepare('SELECT id, username, display_name, email, avatar_url as avatar, role, created_at FROM users WHERE username = ? OR id = ?')
 			.bind(target, target)
 			.first<any>();
 
