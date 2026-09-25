@@ -47,7 +47,10 @@ const PUBLIC_PREFIXES = [
 	'/embed',
 	'/jobs',
 	'/lobby',
-	'/tools/edge-bench'
+	'/tools',
+	'/recruiter',
+	'/challenges/take-home',
+	'/explore/digest'
 ];
 
 function isPublicPath(pathname: string): boolean {
