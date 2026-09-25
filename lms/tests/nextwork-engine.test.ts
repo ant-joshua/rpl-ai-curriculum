@@ -1039,4 +1039,76 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(linkedinUrl).toContain('issueMonth=9');
 		expect(linkedinUrl).toContain(encodeURIComponent(certId));
 	});
+
+	it('proves IEEE 754 float sum inaccuracy and integer minor units guarantee', () => {
+		const rawFloat = 0.1 + 0.2;
+		expect(rawFloat).not.toBe(0.3); // 0.30000000000000004
+		expect(rawFloat.toString()).toBe('0.30000000000000004');
+
+		// Safe Integer minor units (cents)
+		const centsA = Math.round(0.1 * 100);
+		const centsB = Math.round(0.2 * 100);
+		const totalCents = centsA + centsB;
+		expect(totalCents).toBe(30);
+		expect((totalCents / 100).toFixed(2)).toBe('0.30');
+	});
+
+	it('validates Banker\'s Rounding (half to even) eliminates cumulative upward statistical bias', () => {
+		const testSet = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5];
+		const exactSum = testSet.reduce((a, b) => a + b, 0); // 50.0
+
+		// Standard Math.round (half up)
+		const standardSum = testSet.map((n) => Math.round(n)).reduce((a, b) => a + b, 0);
+		expect(standardSum).toBe(55); // +5.0 bias!
+
+		// Banker's rounding (round half to nearest even)
+		const bankersRound = (num: number): number => {
+			const floor = Math.floor(num);
+			const diff = num - floor;
+			if (Math.abs(diff - 0.5) < 0.000001) {
+				return floor % 2 === 0 ? floor : floor + 1;
+			}
+			return Math.round(num);
+		};
+
+		const bankersSum = testSet.map(bankersRound).reduce((a, b) => a + b, 0);
+		expect(bankersSum).toBe(50); // Exactly 50, 0 bias!
+	});
+
+	it('verifies Intl currency formatting and zero-decimal handling', () => {
+		const amount = 50000;
+
+		// IDR zero-decimal formatting
+		const idr = new Intl.NumberFormat('id-ID', {
+			style: 'currency',
+			currency: 'IDR',
+			minimumFractionDigits: 0,
+			maximumFractionDigits: 0,
+		}).format(amount);
+		expect(idr).toContain('50.000');
+
+		// USD standard 2-decimal formatting
+		const usd = new Intl.NumberFormat('en-US', {
+			style: 'currency',
+			currency: 'USD',
+			minimumFractionDigits: 2,
+			maximumFractionDigits: 2,
+		}).format(amount);
+		expect(usd).toContain('50,000.00');
+	});
+
+	it('verifies ISO 8601 UTC string vs Epoch milliseconds equivalence', () => {
+		const testIso = '2026-09-25T09:30:00.000Z';
+		const date = new Date(testIso);
+		const epochMs = date.getTime();
+
+		expect(typeof epochMs).toBe('number');
+		expect(epochMs).toBeGreaterThan(0);
+		expect(new Date(epochMs).toISOString()).toBe(testIso);
+
+		// Sliding window check with pure integer arithmetic
+		const windowMs = 60000;
+		const now = epochMs + 30000;
+		expect(now - epochMs < windowMs).toBe(true);
+	});
 });
