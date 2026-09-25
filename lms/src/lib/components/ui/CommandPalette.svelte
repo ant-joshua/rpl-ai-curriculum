@@ -38,7 +38,7 @@
 	});
 
 	const pages: PaletteItem[] = [
-		{ id: 'arch-challenge', title: 'Interactive System Design Challenge', description: 'Tantangan arsitektur Paperdraw (The Hug of Death, Flash Sale, DDoS Flood)', href: '/tools/arch-challenge', category: 'Pages', keywords: 'system design challenge paperdraw hug of death architecture simulation topology', icon: '🔥' },
+		{ id: 'arch-challenge', title: 'Interactive System Design Challenge', description: 'Tantangan arsitektur Paperdraw (The Hug of Death, Flash Sale, DDoS Flood)', href: '/whiteboard?mode=challenge', category: 'Pages', keywords: 'system design challenge paperdraw hug of death architecture simulation topology whiteboard', icon: '🔥' },
 		{ id: 'tracks', title: 'Career Tracks Hub', description: 'Jalur karir terpandu & arsitektur roadmaps', href: '/tracks', category: 'Pages', keywords: 'career tracks roadmap backend data sre ai path', icon: '🗺️' },
 		{ id: 'daily-missions', title: "Today's Mission Companion", description: 'Misi deliberate practice harian, streak & XP bonus', href: '/tracks/missions', category: 'Pages', keywords: 'daily missions quest streak deliberate practice focus today', icon: '🎯' },
 		{ id: 'dashboard', title: 'Dashboard', description: 'Halaman utama', href: '/', category: 'Pages', keywords: 'home beranda dashboard main', icon: '🏠' },
@@ -110,6 +110,9 @@
 		{ id: 'explore-feed', title: 'Explore & Feed', description: 'Jelajahi track & Proof of Work komunitas', href: '/explore', category: 'Pages', keywords: 'explore feed learnlists proof of work komunitas show', icon: '🌐' },
 		{ id: 'explore-learnlists', title: 'Explore LearnLists', description: 'Curated role roadmaps (Claude Second Brain, Cloud, AI, SRE)', href: '/explore/learnlists', category: 'Pages', keywords: 'explore learnlists roadmaps playlists claude second brain nextwork tracks', icon: '🗺️' },
 		{ id: 'explore-talent', title: 'Recruiter Talent Directory', description: 'Verified builders with crypto-signed PoW & defense scores', href: '/explore/talent', category: 'Pages', keywords: 'talent recruiters hire candidates builders engineers defense scores verify', icon: '👥' },
+		{ id: 'jobs-board', title: 'Jobs & Opportunities', description: 'Bursa kerja verified PoW & 1-click apply untuk builder', href: '/jobs', category: 'Pages', keywords: 'jobs karir lowongan hiring bursa kerja remote apply pow recruiter', icon: '💼' },
+		{ id: 'pair-lobby', title: 'Pair Programming Lobby', description: 'Cari partner belajar & kolaborasi milestone sistem terdistribusi', href: '/lobby', category: 'Pages', keywords: 'lobby pair programming teman belajar study buddy kolaborasi room', icon: '🤝' },
+		{ id: 'edge-bench', title: 'Live Edge Network Benchmark', description: 'Tes performa HTTP/3, RTT, jitter, and throughput edge', href: '/tools/edge-bench', category: 'Exercises', keywords: 'edge bench benchmark network ping rtt jitter latency quic http3', icon: '⚡' },
 		{ id: 'showcase-directory', title: 'Showcase Directory', description: 'Direktori builder & Proof of Work terverifikasi', href: '/portfolio', category: 'Pages', keywords: 'showcase portfolio direktori builder proof of work resume ats', icon: '💼' },
 		{ id: 'dev-resume', title: 'ATS Dev Resume', description: 'Cetak resume 1-page terverifikasi NextWork', href: '/portfolio', category: 'Pages', keywords: 'resume cv ats dev recruiter print portofolio', icon: '📄' },
 		{ id: 'ai-course', title: '21-Module AI Course', description: 'Kurikulum hands-on AI Engineering lengkap', href: '/ai-course', category: 'Modules', keywords: 'ai course kurikulum 21 modul llm agents rag prompt engineering', icon: '🤖' },

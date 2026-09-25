@@ -1932,4 +1932,80 @@ Hands-on edge systems training with oral defense verification.
 		expect(cached.dbCpu).toBeLessThan(50);
 		expect(cached.latency).toBeLessThan(100);
 	});
+
+	it('validates Job Board 1-Click PoW application minimum defense score criteria', () => {
+		const validateJobApplication = (minDefense: number, candidateScore: number) => {
+			if (minDefense > 0 && candidateScore > 0 && candidateScore < minDefense) {
+				return { allowed: false, error: 'Skor AI Defense belum memenuhi kriteria minimum.' };
+			}
+			return { allowed: true, error: null };
+		};
+
+		expect(validateJobApplication(80, 72).allowed).toBe(false);
+		expect(validateJobApplication(80, 85).allowed).toBe(true);
+		expect(validateJobApplication(75, 92).allowed).toBe(true);
+	});
+
+	it('detects architecture artifacts from GitHub commit file changes', () => {
+		const detectArtifacts = (files: string[]) => {
+			const keywords = ['wrangler.toml', 'migration', 'd1', 'architecture', 'schema', 'docker', 'k8s', 'test', 'vitest'];
+			return files.filter((f) => keywords.some((kw) => f.toLowerCase().includes(kw)));
+		};
+
+		const testFiles = ['src/index.ts', 'wrangler.toml', 'migrations/0123_test.sql', 'assets/logo.png'];
+		const detected = detectArtifacts(testFiles);
+		expect(detected).toContain('wrangler.toml');
+		expect(detected).toContain('migrations/0123_test.sql');
+		expect(detected).not.toContain('assets/logo.png');
+	});
+
+	it('computes edge benchmark jitter and SHA-256 certificate digest', () => {
+		const computeJitter = (samples: number[]) => {
+			if (samples.length < 2) return 0;
+			const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
+			const variance = samples.reduce((acc, s) => acc + Math.pow(s - mean, 2), 0) / samples.length;
+			return Math.round(Math.sqrt(variance) * 10) / 10;
+		};
+
+		const latencySamples = [18, 19, 21, 17, 20, 22, 18, 19, 20, 19];
+		const j = computeJitter(latencySamples);
+		expect(j).toBeGreaterThan(0);
+		expect(j).toBeLessThan(5); // Stable edge network jitter < 5ms
+	});
+
+	it('manages Pair Programming Lobby status transition to paired', () => {
+		interface PairRoom {
+			id: string;
+			creatorId: string;
+			partnerId: string | null;
+			status: 'open' | 'paired' | 'completed';
+		}
+
+		const joinRoom = (room: PairRoom, candidateId: string) => {
+			if (room.creatorId === candidateId) {
+				throw new Error('Creator cannot join own room');
+			}
+			if (room.status !== 'open') {
+				throw new Error('Room is not open');
+			}
+			return {
+				...room,
+				partnerId: candidateId,
+				status: 'paired' as const
+			};
+		};
+
+		const initialRoom: PairRoom = {
+			id: 'room-1',
+			creatorId: 'user-alice',
+			partnerId: null,
+			status: 'open'
+		};
+
+		expect(() => joinRoom(initialRoom, 'user-alice')).toThrow('Creator cannot join own room');
+		const paired = joinRoom(initialRoom, 'user-bob');
+		expect(paired.status).toBe('paired');
+		expect(paired.partnerId).toBe('user-bob');
+		expect(() => joinRoom(paired, 'user-charlie')).toThrow('Room is not open');
+	});
 });

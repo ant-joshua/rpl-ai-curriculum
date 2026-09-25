@@ -85,7 +85,286 @@
 	};
 
 	// Active Canvas View Mode
-	let activeEngineMode = $state<'simulator' | 'whiteboard'>('simulator');
+	let activeEngineMode = $state<'simulator' | 'challenge' | 'whiteboard'>('simulator');
+
+	// Types for Paperdraw Challenge Mode
+	interface PaperdrawChallenge {
+		id: string;
+		title: string;
+		badge: string;
+		flame: string;
+		description: string;
+		trafficRps: number;
+		requirements: {
+			surviveTraffic: string;
+			p99Latency: string;
+			maxLatencyMs: number;
+			errorRate: string;
+			maxErrorPct: number;
+		};
+		hints: string[];
+		solutionNote: string;
+		initialNodes: ArchNode[];
+		initialEdges: ArchEdge[];
+		validate: (nodes: ArchNode[], edges: ArchEdge[]) => {
+			pass: boolean;
+			handledRps: number;
+			p99LatencyMs: number;
+			errorRatePct: number;
+			dbCpuPct: number;
+			failureReasons: string[];
+		};
+	}
+
+	const PAPERDRAW_CHALLENGES: PaperdrawChallenge[] = [
+		{
+			id: 'hug-of-death',
+			title: 'The Hug of Death',
+			badge: 'BEGINNER',
+			flame: '🔥',
+			description: 'Artikel blog Anda baru saja viral di front page Hacker News! Trafik melonjak 10x lipat (50.000 req/sec) dan terus naik. Alarm on-call berdering: CPU Database PostgreSQL menyentuh 98% dan puluhan user mendapat error 504 Gateway Timeout. Perbaiki sistem sebelum website Anda mati total!',
+			trafficRps: 50000,
+			requirements: {
+				surviveTraffic: 'Mampu menangani 50.000 req/sec tanpa server tumbang',
+				p99Latency: 'Response time (p99 latency) harus di bawah 300ms',
+				maxLatencyMs: 300,
+				errorRate: 'Tingkat kegagalan request harus di bawah 1%',
+				maxErrorPct: 1.0,
+			},
+			hints: [
+				'Database SQL hanya mampu melayani ~2.000 RPS sebelum CPU overload.',
+				'Pasang In-Memory Cache (Redis/KV) di samping DB untuk menyerap query berulang.',
+				'Pasang Edge CDN di depan Ingress untuk menyerap 90% trafik halaman bacaan statis.',
+			],
+			solutionNote: 'Solusi optimal: Tambahkan node In-Memory Cache (Redis/KV) atau Edge CDN. Dengan cache, beban yang sampai ke DB berkurang 85-90% sehingga CPU DB turun ke <40% dan latensi turun ke <50ms!',
+			initialNodes: [
+				{ id: 'gw-1', label: 'Web / Mobile Client', type: 'gateway', provider: 'Client Traffic', x: 80, y: 200, width: 200, height: 80 },
+				{ id: 'app-1', label: 'App Server (Node/Go)', type: 'compute', provider: 'App Runtime', x: 380, y: 200, width: 200, height: 80 },
+				{ id: 'db-1', label: 'Primary SQL Database', type: 'database', provider: 'PostgreSQL', x: 680, y: 200, width: 200, height: 80 },
+			],
+			initialEdges: [
+				{ id: 'e1', from: 'gw-1', to: 'app-1', protocol: 'HTTPS', latencyMs: 25 },
+				{ id: 'e2', from: 'app-1', to: 'db-1', protocol: 'SQL TCP', latencyMs: 35 },
+			],
+			validate: (n, e) => {
+				const hasCache = n.some((item) => /cache|redis|kv|memcache/i.test(item.label) || /redis|kv/i.test(item.provider));
+				const hasCdn = n.some((item) => /cdn|cloudflare|fastly|edge/i.test(item.label) || /cloudflare|fastly/i.test(item.provider));
+				const failures: string[] = [];
+
+				let rps = 50000;
+				let latency = 25;
+				let errorRate = 0.05;
+
+				if (hasCdn) {
+					rps *= 0.1;
+					latency += 8;
+				} else {
+					latency += 120;
+				}
+
+				if (hasCache) {
+					rps *= 0.15;
+					latency += 2;
+				} else {
+					latency += 180;
+				}
+
+				const dbCapacity = 2000;
+				const dbCpu = Math.min(100, Math.round((rps / dbCapacity) * 100));
+
+				if (dbCpu > 95) {
+					errorRate += (dbCpu - 80) * 0.8;
+					latency += 1500;
+					failures.push(`Database CPU menyentuh ${dbCpu}%! Terjadi connection pool exhaustion & 504 Gateway Timeouts.`);
+				}
+
+				if (!hasCdn && !hasCache) {
+					errorRate = 48.5;
+					latency = 2200;
+					failures.push('Tidak ada layer caching (CDN/Redis). Seluruh 50.000 req/sec langsung menghantam DB!');
+				}
+
+				if (latency > 300) {
+					failures.push(`Latensi p99 (${Math.round(latency)}ms) melampaui batas maksimum 300ms`);
+				}
+
+				if (errorRate > 1.0) {
+					failures.push(`Error rate (${errorRate.toFixed(1)}%) melebihi batas toleransi 1.0%`);
+				}
+
+				return {
+					pass: failures.length === 0,
+					handledRps: 50000,
+					p99LatencyMs: Math.round(latency),
+					errorRatePct: Number(errorRate.toFixed(2)),
+					dbCpuPct: dbCpu,
+					failureReasons: failures,
+				};
+			},
+		},
+		{
+			id: 'flash-sale',
+			title: 'Black Friday 100K Checkout Burst',
+			badge: 'INTERMEDIATE',
+			flame: '⚡',
+			description: 'Event diskon kilat dimulai pukul 00:00! 100.000 pembeli menekan tombol "Bayar Sekarang" secara serentak. Transaksi database mengalami row-level lock contention parah (Deadlock).',
+			trafficRps: 100000,
+			requirements: {
+				surviveTraffic: 'Mampu menangani lonjakan 100.000 req/sec checkout',
+				p99Latency: 'p99 Latensi checkout di bawah 250ms',
+				maxLatencyMs: 250,
+				errorRate: 'Zero crash: Error rate di bawah 0.5%',
+				maxErrorPct: 0.5,
+			},
+			hints: [
+				'Jangan biarkan trafik burst langsung memukul DB secara sinkron.',
+				'Gunakan Message Queue (Kafka/Queues) untuk mengubah transaksi burst menjadi antrian asinkron.',
+			],
+			solutionNote: 'Solusi optimal: Pasang Message Queue / PubSub di antara compute dan database untuk menyerap burst asinkron.',
+			initialNodes: [
+				{ id: 'gw-1', label: 'Load Balancer / Ingress', type: 'gateway', provider: 'ALB / Nginx', x: 80, y: 200, width: 200, height: 80 },
+				{ id: 'app-1', label: 'Checkout App Service', type: 'compute', provider: 'Node.js', x: 380, y: 200, width: 200, height: 80 },
+				{ id: 'db-1', label: 'Primary SQL Database', type: 'database', provider: 'PostgreSQL', x: 680, y: 200, width: 200, height: 80 },
+			],
+			initialEdges: [
+				{ id: 'e1', from: 'gw-1', to: 'app-1', protocol: 'HTTPS', latencyMs: 20 },
+				{ id: 'e2', from: 'app-1', to: 'db-1', protocol: 'SQL TCP', latencyMs: 40 },
+			],
+			validate: (n, e) => {
+				const hasQueue = n.some((item) => item.type === 'queue' || /queue|kafka|pubsub|rabbitmq/i.test(item.label));
+				const failures: string[] = [];
+				let latency = 45;
+				let errorRate = 0.02;
+
+				if (!hasQueue) {
+					errorRate = 32.0;
+					latency = 850;
+					failures.push('Beban checkout sinkron tanpa queue memicu database row lock contention & connection pool exhaustion.');
+				}
+
+				return {
+					pass: failures.length === 0,
+					handledRps: 100000,
+					p99LatencyMs: latency,
+					errorRatePct: errorRate,
+					dbCpuPct: hasQueue ? 28 : 99,
+					failureReasons: failures,
+				};
+			},
+		},
+		{
+			id: 'botnet-flood',
+			title: 'Layer 7 Botnet Flood',
+			badge: 'HARD',
+			flame: '🛡️',
+			description: 'Kompetitor meluncurkan serangan Layer 7 HTTP flood via ratusan ribu IP proxy perumahan. Server aplikasi Anda hang karena menghabiskan CPU melakukan TLS handshake dan parsing payload sampah.',
+			trafficRps: 120000,
+			requirements: {
+				surviveTraffic: 'Absorb 120.000 req/sec botnet tanpa service utama mati',
+				p99Latency: 'p99 Latensi user asli tetap di bawah 150ms',
+				maxLatencyMs: 150,
+				errorRate: 'Error rate request sah di bawah 0.2%',
+				maxErrorPct: 0.2,
+			},
+			hints: [
+				'Tangkis serangan di perimeter terluar sebelum mencapai server komputasi.',
+				'Pasang WAF & DDoS Shield di depan Gateway untuk validasi JA3 fingerprint dan rate limiting.',
+			],
+			solutionNote: 'Solusi optimal: Pasang node Security (WAF & DDoS Shield) di perimeter luar.',
+			initialNodes: [
+				{ id: 'gw-1', label: 'Public Ingress', type: 'gateway', provider: 'Ingress LB', x: 80, y: 200, width: 200, height: 80 },
+				{ id: 'app-1', label: 'App Servers', type: 'compute', provider: 'App Runtime', x: 380, y: 200, width: 200, height: 80 },
+				{ id: 'db-1', label: 'Primary DB', type: 'database', provider: 'PostgreSQL', x: 680, y: 200, width: 200, height: 80 },
+			],
+			initialEdges: [
+				{ id: 'e1', from: 'gw-1', to: 'app-1', protocol: 'HTTPS', latencyMs: 20 },
+				{ id: 'e2', from: 'app-1', to: 'db-1', protocol: 'SQL TCP', latencyMs: 35 },
+			],
+			validate: (n, e) => {
+				const hasWaf = n.some((item) => item.type === 'security' || /waf|shield|ddos|guard/i.test(item.label));
+				const failures: string[] = [];
+				let latency = 28;
+				let errorRate = 0.05;
+
+				if (!hasWaf) {
+					errorRate = 65.0;
+					latency = 1900;
+					failures.push('Botnet menembus server aplikasi. TLS handshake dan payload parsing memakan seluruh CPU core!');
+				}
+
+				return {
+					pass: failures.length === 0,
+					handledRps: 120000,
+					p99LatencyMs: latency,
+					errorRatePct: errorRate,
+					dbCpuPct: hasWaf ? 15 : 100,
+					failureReasons: failures,
+				};
+			},
+		},
+	];
+
+	let activeChallengeId = $state<string>('hug-of-death');
+	let currentChallenge = $derived(
+		PAPERDRAW_CHALLENGES.find((c) => c.id === activeChallengeId) || PAPERDRAW_CHALLENGES[0]
+	);
+	let showChallengeHints = $state(false);
+	let showChallengeSolution = $state(false);
+	let challengeSimResult = $state<{
+		status: 'IDLE' | 'RUNNING' | 'PASS' | 'FAIL';
+		handledRps: number;
+		p99LatencyMs: number;
+		errorRatePct: number;
+		dbCpuPct: number;
+		failureReasons: string[];
+	}>({
+		status: 'IDLE',
+		handledRps: 0,
+		p99LatencyMs: 0,
+		errorRatePct: 0,
+		dbCpuPct: 0,
+		failureReasons: [],
+	});
+
+	function loadChallengeScenario(challenge: PaperdrawChallenge) {
+		activeChallengeId = challenge.id;
+		nodes = JSON.parse(JSON.stringify(challenge.initialNodes));
+		edges = JSON.parse(JSON.stringify(challenge.initialEdges));
+		showChallengeHints = false;
+		showChallengeSolution = false;
+		challengeSimResult = {
+			status: 'IDLE',
+			handledRps: 0,
+			p99LatencyMs: 0,
+			errorRatePct: 0,
+			dbCpuPct: 0,
+			failureReasons: [],
+		};
+		panX = 80;
+		panY = 60;
+		zoom = 1;
+		toast.info(`Tantangan "${challenge.title}" aktif. Perbaiki arsitektur dan jalankan simulasi.`);
+	}
+
+	function runChallengeSimulation() {
+		challengeSimResult.status = 'RUNNING';
+		setTimeout(() => {
+			const res = currentChallenge.validate(nodes, edges);
+			challengeSimResult = {
+				status: res.pass ? 'PASS' : 'FAIL',
+				handledRps: res.handledRps,
+				p99LatencyMs: res.p99LatencyMs,
+				errorRatePct: res.errorRatePct,
+				dbCpuPct: res.dbCpuPct,
+				failureReasons: res.failureReasons,
+			};
+			if (res.pass) {
+				toast.success(`🏆 TANTANGAN SELESAI! Arsitektur Anda berhasil menahan ${currentChallenge.trafficRps.toLocaleString()} RPS! (+150 XP)`);
+			} else {
+				toast.error('❌ Simulasi Gagal: Sistem kolaps di bawah beban.');
+			}
+		}, 600);
+	}
 
 	// Infinite Canvas Viewport State (Pan & Zoom)
 	let panX = $state(80);
@@ -289,26 +568,35 @@
 		// Check shareable URL parameter ?arch=
 		try {
 			const searchParams = new URLSearchParams(window.location.search);
-			const archParam = searchParams.get('arch');
-			if (archParam) {
-				const decodedJson = decodeURIComponent(atob(archParam));
-				const parsed = JSON.parse(decodedJson);
-				if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
-					nodes = parsed.nodes;
-					edges = parsed.edges;
-					toast.success('✨ Arsitektur dari URL bersama berhasil dimuat!');
-				}
+			const modeParam = searchParams.get('mode');
+			const challengeParam = searchParams.get('challenge') || searchParams.get('id');
+
+			if (modeParam === 'challenge' || challengeParam) {
+				activeEngineMode = 'challenge';
+				const targetCh = PAPERDRAW_CHALLENGES.find((c) => c.id === challengeParam) || PAPERDRAW_CHALLENGES[0];
+				loadChallengeScenario(targetCh);
 			} else {
-				// Load from localStorage if available
-				const saved = localStorage.getItem('nextwork_whiteboard_state');
-				if (saved) {
-					const parsed = JSON.parse(saved);
-					if (parsed.nodes && parsed.edges) {
+				const archParam = searchParams.get('arch');
+				if (archParam) {
+					const decodedJson = decodeURIComponent(atob(archParam));
+					const parsed = JSON.parse(decodedJson);
+					if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
 						nodes = parsed.nodes;
 						edges = parsed.edges;
+						toast.success('✨ Arsitektur dari URL bersama berhasil dimuat!');
 					}
-					if (parsed.elements) {
-						elements = parsed.elements;
+				} else {
+					// Load from localStorage if available
+					const saved = localStorage.getItem('nextwork_whiteboard_state');
+					if (saved) {
+						const parsed = JSON.parse(saved);
+						if (parsed.nodes && parsed.edges) {
+							nodes = parsed.nodes;
+							edges = parsed.edges;
+						}
+						if (parsed.elements) {
+							elements = parsed.elements;
+						}
 					}
 				}
 			}
@@ -1497,7 +1785,18 @@ REDIS_URL=redis://localhost:6379
 					class:active={activeEngineMode === 'simulator'}
 					onclick={() => (activeEngineMode = 'simulator')}
 				>
-					⚡ System Simulator (Paperdraw)
+					⚡ System Simulator
+				</button>
+				<button
+					type="button"
+					class="switch-btn"
+					class:active={activeEngineMode === 'challenge'}
+					onclick={() => {
+						activeEngineMode = 'challenge';
+						loadChallengeScenario(currentChallenge);
+					}}
+				>
+					🎯 Paperdraw Challenges
 				</button>
 				<button
 					type="button"
@@ -1505,13 +1804,13 @@ REDIS_URL=redis://localhost:6379
 					class:active={activeEngineMode === 'whiteboard'}
 					onclick={() => (activeEngineMode = 'whiteboard')}
 				>
-					✏️ Whiteboard Draw (Excalidraw)
+					✏️ Whiteboard Draw
 				</button>
 			</div>
 		</div>
 
-		<!-- Telemetry Dials (when in simulator mode) -->
-		{#if activeEngineMode === 'simulator'}
+		<!-- Telemetry Dials (when in simulator or challenge mode) -->
+		{#if activeEngineMode === 'simulator' || activeEngineMode === 'challenge'}
 			<div class="telemetry-bar">
 				<div class="telemetry-item status" style="color: {systemStatus.color}; background: {systemStatus.bg};">
 					<span class="dot" style="background: {systemStatus.color};"></span>
@@ -1670,7 +1969,7 @@ REDIS_URL=redis://localhost:6379
 
 	<!-- Main Sub-Toolbar / Tool Picker -->
 	<div class="sub-toolbar">
-		{#if activeEngineMode === 'simulator'}
+		{#if activeEngineMode === 'simulator' || activeEngineMode === 'challenge'}
 			<div class="tool-section">
 				<span class="section-label">Templates:</span>
 				<button type="button" class="btn-sm" onclick={() => loadPreset('serverless')}>⚡ Edge Serverless</button>
@@ -1866,11 +2165,134 @@ REDIS_URL=redis://localhost:6379
 		{/if}
 	</div>
 
-	<!-- Infinite Canvas Viewport -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div
-		id="infinite-viewport"
-		class="infinite-viewport"
+	<!-- Main Workspace Container -->
+	<div class="whiteboard-workspace-container">
+		{#if activeEngineMode === 'challenge'}
+			<aside class="challenge-sidebar-column">
+				<!-- Header -->
+				<div class="ch-header">
+					<div class="ch-badge-row">
+						<span class="ch-flame">{currentChallenge.flame}</span>
+						<span class="ch-badge mono">{currentChallenge.badge}</span>
+					</div>
+					<h2 class="ch-title">{currentChallenge.title}</h2>
+				</div>
+
+				<!-- Challenge Dropdown -->
+				<div class="ch-selector-wrap">
+					<label for="ch-sel" class="ch-lbl mono">SKENARIO TANTANGAN:</label>
+					<select
+						id="ch-sel"
+						class="ch-dropdown"
+						value={activeChallengeId}
+						onchange={(e) => {
+							const found = PAPERDRAW_CHALLENGES.find((c) => c.id === (e.target as HTMLSelectElement).value);
+							if (found) loadChallengeScenario(found);
+						}}
+					>
+						{#each PAPERDRAW_CHALLENGES as ch}
+							<option value={ch.id}>{ch.flame} {ch.title} ({ch.badge})</option>
+						{/each}
+					</select>
+				</div>
+
+				<!-- Description -->
+				<div class="ch-desc-box">
+					<p>{currentChallenge.description}</p>
+				</div>
+
+				<!-- Requirements Cards (with blue left borders) -->
+				<div class="ch-req-section">
+					<div class="req-heading mono">REQUIREMENTS</div>
+
+					<div class="req-card">
+						<strong class="req-title">Survive {currentChallenge.trafficRps.toLocaleString()} req/sec</strong>
+						<p class="req-desc">{currentChallenge.requirements.surviveTraffic}</p>
+					</div>
+
+					<div class="req-card">
+						<strong class="req-title">p99 latency &lt; {currentChallenge.requirements.maxLatencyMs}ms</strong>
+						<p class="req-desc">{currentChallenge.requirements.p99Latency}</p>
+					</div>
+
+					<div class="req-card">
+						<strong class="req-title">Error rate &lt; {currentChallenge.requirements.maxErrorPct}%</strong>
+						<p class="req-desc">{currentChallenge.requirements.errorRate}</p>
+					</div>
+				</div>
+
+				<!-- Hints Dropdown -->
+				<div class="ch-hints-wrap">
+					<button type="button" class="btn-toggle-link" onclick={() => (showChallengeHints = !showChallengeHints)}>
+						{showChallengeHints ? '▾ Sembunyikan Hints' : '▸ Petunjuk Arsitektur (Hints)'}
+					</button>
+					{#if showChallengeHints}
+						<ul class="ch-hints-list">
+							{#each currentChallenge.hints as hint}
+								<li>{hint}</li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
+
+				<!-- Solution Toggle -->
+				<div class="ch-sol-wrap">
+					<button type="button" class="btn-toggle-link" onclick={() => (showChallengeSolution = !showChallengeSolution)}>
+						{showChallengeSolution ? '▾ Tutup Referensi Solusi' : '💡 Intip Panduan Solusi'}
+					</button>
+					{#if showChallengeSolution}
+						<div class="ch-sol-content">
+							<p>{currentChallenge.solutionNote}</p>
+						</div>
+					{/if}
+				</div>
+
+				<!-- Simulation Control Button & Status -->
+				<div class="ch-simulate-card">
+					<button
+						type="button"
+						class="btn-ch-simulate"
+						disabled={challengeSimResult.status === 'RUNNING'}
+						onclick={runChallengeSimulation}
+					>
+						{challengeSimResult.status === 'RUNNING' ? '⏳ MENJALANKAN SIMULASI...' : '▶ RUN THE SIMULATION'}
+					</button>
+					<span class="ch-sim-sub">Uji arsitektur melawan lonjakan {currentChallenge.trafficRps.toLocaleString()} req/sec</span>
+
+					{#if challengeSimResult.status !== 'IDLE'}
+						<div class="ch-result-ribbon" class:ribbon-pass={challengeSimResult.status === 'PASS'} class:ribbon-fail={challengeSimResult.status === 'FAIL'}>
+							<div class="res-status-row">
+								<strong class="status-text mono {challengeSimResult.status === 'PASS' ? 'text-green' : 'text-red'}">
+									{challengeSimResult.status === 'PASS' ? '✓ SYSTEM SURVIVED' : '✕ COLLAPSED'}
+								</strong>
+							</div>
+							<div class="res-grid">
+								<div><span class="lbl">p99:</span> <strong>{challengeSimResult.p99LatencyMs}ms</strong></div>
+								<div><span class="lbl">Error:</span> <strong>{challengeSimResult.errorRatePct}%</strong></div>
+								<div><span class="lbl">DB CPU:</span> <strong>{challengeSimResult.dbCpuPct}%</strong></div>
+							</div>
+						</div>
+					{/if}
+
+					{#if challengeSimResult.status === 'FAIL' && challengeSimResult.failureReasons.length > 0}
+						<div class="ch-fail-box">
+							<strong class="fail-head">🚨 PENYEBAB KEGAGALAN:</strong>
+							<ul class="fail-list">
+								{#each challengeSimResult.failureReasons as reason}
+									<li>{reason}</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+				</div>
+			</aside>
+		{/if}
+
+		<!-- Infinite Canvas Viewport -->
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div
+			id="infinite-viewport"
+			class="infinite-viewport"
 		class:panning={isPanning || isSpacePressed}
 		onpointerdown={handleCanvasPointerDown}
 		onpointermove={handleCanvasPointerMove}
@@ -2229,6 +2651,7 @@ REDIS_URL=redis://localhost:6379
 			<span>Space + Drag untuk geser</span> · <span>Scroll untuk zoom</span> · <span>Klik port 🔗 untuk hubungkan</span>
 		</div>
 	</div>
+</div>
 
 	<!-- Node Inspector Side Panel (Paperdraw Style) -->
 	{#if showNodeInspector && selectedNode}
@@ -3184,6 +3607,239 @@ REDIS_URL=redis://localhost:6379
 	}
 	.color-dot.square {
 		border-radius: 3px;
+	}
+
+	/* Workspace Flex Container for Canvas & Challenge Sidebar */
+	.whiteboard-workspace-container {
+		display: flex;
+		flex-direction: row;
+		flex: 1;
+		width: 100%;
+		height: calc(100vh - 115px);
+		position: relative;
+		overflow: hidden;
+	}
+
+	/* Challenge Sidebar Column (Paperdraw Style) */
+	.challenge-sidebar-column {
+		width: 380px;
+		min-width: 350px;
+		max-width: 420px;
+		height: 100%;
+		background: #ffffff;
+		border-right: 1px solid #ded8cc;
+		overflow-y: auto;
+		padding: 1.25rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.1rem;
+		z-index: 20;
+		box-shadow: 2px 0 8px rgba(15, 23, 42, 0.04);
+	}
+
+	.ch-badge-row {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.35rem;
+	}
+	.ch-flame {
+		font-size: 1.4rem;
+	}
+	.ch-badge {
+		font-size: 0.68rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		background: #2d7a4f;
+		color: #ffffff;
+		padding: 0.2rem 0.55rem;
+		border-radius: 4px;
+	}
+	.ch-title {
+		font-size: 1.25rem;
+		font-weight: 800;
+		color: #0f172a;
+		margin: 0;
+		line-height: 1.3;
+	}
+
+	.ch-selector-wrap {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.ch-lbl {
+		font-size: 0.68rem;
+		font-weight: 700;
+		color: #64748b;
+		letter-spacing: 0.05em;
+	}
+	.ch-dropdown {
+		padding: 0.45rem 0.65rem;
+		border-radius: 6px;
+		border: 1px solid #cbd5e1;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: #0f172a;
+		background: #f8fafc;
+	}
+
+	.ch-desc-box p {
+		font-size: 0.86rem;
+		line-height: 1.5;
+		color: #334155;
+		margin: 0;
+	}
+
+	.ch-req-section {
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+	}
+	.req-heading {
+		font-size: 0.72rem;
+		font-weight: 800;
+		color: #64748b;
+		letter-spacing: 0.08em;
+	}
+	.req-card {
+		background: #fdfdfd;
+		border: 1px solid #e2e8f0;
+		border-left: 4px solid #1e3a5f;
+		border-radius: 6px;
+		padding: 0.65rem 0.85rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+	.req-title {
+		font-size: 0.82rem;
+		font-weight: 700;
+		color: #0f172a;
+	}
+	.req-desc {
+		font-size: 0.76rem;
+		color: #64748b;
+		margin: 0;
+		line-height: 1.35;
+	}
+
+	.btn-toggle-link {
+		background: none;
+		border: none;
+		color: #1e3a5f;
+		font-size: 0.8rem;
+		font-weight: 700;
+		cursor: pointer;
+		text-align: left;
+		padding: 0;
+	}
+	.btn-toggle-link:hover {
+		text-decoration: underline;
+	}
+	.ch-hints-list {
+		margin: 0.4rem 0 0 1rem;
+		padding: 0;
+		font-size: 0.78rem;
+		color: #475569;
+		line-height: 1.45;
+	}
+	.ch-sol-content {
+		margin-top: 0.4rem;
+		padding: 0.6rem 0.75rem;
+		background: #f0fdf4;
+		border: 1px solid #bbf7d0;
+		border-radius: 6px;
+		font-size: 0.78rem;
+		color: #166534;
+		line-height: 1.4;
+	}
+
+	.ch-simulate-card {
+		margin-top: auto;
+		padding-top: 0.75rem;
+		border-top: 1px solid #e2e8f0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+	.btn-ch-simulate {
+		width: 100%;
+		padding: 0.75rem;
+		background: #1e3a5f;
+		color: #ffffff;
+		border: none;
+		border-radius: 8px;
+		font-weight: 800;
+		font-size: 0.88rem;
+		letter-spacing: 0.04em;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+	.btn-ch-simulate:hover:not(:disabled) {
+		background: #162a45;
+		transform: translateY(-1px);
+	}
+	.btn-ch-simulate:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+	.ch-sim-sub {
+		font-size: 0.72rem;
+		color: #64748b;
+		text-align: center;
+	}
+
+	.ch-result-ribbon {
+		border-radius: 6px;
+		padding: 0.65rem 0.75rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+	.ribbon-pass {
+		background: #f0fdf4;
+		border: 1px solid #86efac;
+	}
+	.ribbon-fail {
+		background: #fef2f2;
+		border: 1px solid #fecaca;
+	}
+	.status-text {
+		font-size: 0.85rem;
+		font-weight: 800;
+	}
+	.text-green {
+		color: #166534;
+	}
+	.text-red {
+		color: #991b1b;
+	}
+	.res-grid {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		font-size: 0.75rem;
+		gap: 0.25rem;
+		color: #334155;
+	}
+	.ch-fail-box {
+		padding: 0.6rem 0.75rem;
+		background: #fef2f2;
+		border: 1px solid #f87171;
+		border-radius: 6px;
+	}
+	.fail-head {
+		font-size: 0.75rem;
+		color: #991b1b;
+		display: block;
+		margin-bottom: 0.25rem;
+	}
+	.fail-list {
+		margin: 0;
+		padding-left: 1rem;
+		font-size: 0.72rem;
+		color: #7f1d1d;
+		line-height: 1.35;
 	}
 
 	/* Infinite Canvas Viewport */
