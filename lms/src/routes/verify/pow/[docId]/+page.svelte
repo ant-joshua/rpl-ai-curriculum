@@ -141,7 +141,12 @@
 		<meta property="og:description" content="{record.project.architectureSummary || 'Cryptographically verified architecture proof on NextWork.'}" />
 		<meta property="og:type" content="article" />
 		<meta property="og:site_name" content="NextWork RPL AI" />
-		<meta name="twitter:card" content="summary" />
+		<meta property="og:image" content="https://rpl-ai-curriculum.couple-romance.workers.dev/api/og/pow/{data.docId}.svg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:type" content="image/svg+xml" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:image" content="https://rpl-ai-curriculum.couple-romance.workers.dev/api/og/pow/{data.docId}.svg" />
 		<meta name="twitter:title" content="Verified PoW: {record.project.title}" />
 		<meta name="twitter:description" content="{record.project.architectureSummary || 'Cryptographically verified architecture proof.'}" />
 	{:else}
@@ -163,9 +168,12 @@
 		<!-- Recruiter Toolbar -->
 		<div class="recruiter-bar no-print">
 			<div class="rb-left">
-				<span class="rb-tag">LEAD ENGINEER & RECRUITER VERIFICATION PORTAL</span>
+				<span class="rb-tag">LEAD ENGINEER &amp; RECRUITER VERIFICATION PORTAL</span>
 			</div>
 			<div class="rb-right">
+				<button type="button" class="btn-tool" onclick={() => window.print()} title="Cetak atau Simpan ke PDF">
+					<span>🖨️ Cetak / PDF</span>
+				</button>
 				<button type="button" class="btn-tool" onclick={copyMarkdownBadge} title="Salin badge markdown untuk ditaruh di README GitHub">
 					<span>{copiedBadge ? '✓ Badge Copied' : '📋 GitHub Badge'}</span>
 				</button>
@@ -1297,16 +1305,23 @@
 	}
 
 	@media print {
-		.no-print {
+		.no-print,
+		.btn-endorse,
+		.btn-open-review,
+		.review-compose-card,
+		.review-submit-wrap {
 			display: none !important;
 		}
+		body {
+			background: #ffffff !important;
+		}
 		.verify-page {
-			padding: 0;
-			max-width: 100%;
+			padding: 0 !important;
+			max-width: 100% !important;
 		}
 		.dossier-sheet {
-			border: none;
-			padding: 0;
+			border: 1px solid #0f172a !important;
+			padding: 1.5rem !important;
 		}
 	}
 </style>

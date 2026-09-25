@@ -1,4 +1,5 @@
 import { jsonResponse } from '$lib/server/d1';
+import { rateLimit, getClientIp, rateLimitResponse } from '$lib/server/rate-limit';
 
 const NINE_ROUTER_URL = 'https://9router.ant-joshua.my.id/v1/chat/completions';
 const DEFAULT_MODEL = 'ocg/deepseek-v4-flash';
@@ -11,6 +12,12 @@ export async function POST({
 	request: Request;
 }) {
 	try {
+		const ip = getClientIp(request);
+		const limiter = rateLimit(`ai-copilot:${ip}`, 12);
+		if (!limiter.allowed) {
+			return rateLimitResponse(limiter.retryAfter);
+		}
+
 		const projectSlug = params.slug;
 		const body = await request.json().catch(() => ({}));
 		const { stepTitle, stepInstructions, userCode, question, lang } = body;

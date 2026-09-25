@@ -91,6 +91,17 @@
 
 <svelte:head>
 	<title>{portfolio?.user?.displayName || 'Learner'} - NextWork Portfolio</title>
+	<meta name="description" content="Verified technical portfolio and production artifacts of {portfolio?.user?.displayName || 'Builder'}." />
+	<meta property="og:title" content="{portfolio?.user?.displayName || 'Builder'} - NextWork Verified Portfolio" />
+	<meta property="og:description" content="Verified software engineering portfolio with cryptographically stamped Proof of Work documents." />
+	<meta property="og:type" content="profile" />
+	<meta property="og:site_name" content="NextWork RPL AI" />
+	<meta property="og:image" content="https://rpl-ai-curriculum.couple-romance.workers.dev/api/og/portfolio/{portfolio?.user?.username || 'builder'}.svg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:type" content="image/svg+xml" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:image" content="https://rpl-ai-curriculum.couple-romance.workers.dev/api/og/portfolio/{portfolio?.user?.username || 'builder'}.svg" />
 </svelte:head>
 
 <div class="portfolio-page">

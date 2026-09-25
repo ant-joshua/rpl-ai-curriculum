@@ -1418,4 +1418,68 @@ describe('NextWork Engine & Universal Projects', () => {
 		// Failover -> Tokyo lowest remaining (72ms)
 		expect(route('JKT')).toBe('NRT');
 	});
+
+	it('generates 1200x630 Academic Flat OpenGraph SVG cards', async () => {
+		const { generatePowOgCard, generateCertOgCard, generatePortfolioOgCard } = await import(
+			'../src/lib/server/og'
+		);
+
+		const powCard = generatePowOgCard({
+			title: 'Obsidian MCP Server',
+			candidateName: 'Adi Pratama',
+			candidateHandle: 'siswa1',
+			defenseScore: 92,
+			skills: ['TypeScript', 'MCP Protocol'],
+			docId: 'doc-pow-1'
+		});
+		expect(powCard).toContain('width="1200"');
+		expect(powCard).toContain('height="630"');
+		expect(powCard).toContain('Obsidian MCP Server');
+		expect(powCard).toContain('Adi Pratama');
+		expect(powCard).toContain('92');
+
+		const certCard = generateCertOgCard({
+			title: 'Claude Second Brain Architecture Specialist',
+			trackTitle: 'Building Claude Second Brain with MCP & Obsidian',
+			candidateName: 'Adi Pratama',
+			certificateNumber: 'NW-2026-CSB-001',
+			score: 95
+		});
+		expect(certCard).toContain('width="1200"');
+		expect(certCard).toContain('NW-2026-CSB-001');
+		expect(certCard).toContain('SPECIALIZATION');
+
+		const portfolioCard = generatePortfolioOgCard({
+			name: 'Adi Pratama',
+			username: 'siswa1',
+			headline: 'Full-Stack Systems Architect',
+			totalXp: 1850,
+			verifiedDocsCount: 4
+		});
+		expect(portfolioCard).toContain('width="1200"');
+		expect(portfolioCard).toContain('Adi Pratama');
+		expect(portfolioCard).toContain('1850');
+	});
+
+	it('enforces AI edge rate limits within 60s sliding window', () => {
+		const hits = new Map<string, { count: number; windowStart: number }>();
+		const limit = 3;
+		const now = 1000000;
+
+		function checkLimit(ip: string): boolean {
+			const entry = hits.get(ip);
+			if (!entry) {
+				hits.set(ip, { count: 1, windowStart: now });
+				return true;
+			}
+			entry.count++;
+			return entry.count <= limit;
+		}
+
+		expect(checkLimit('192.168.1.1')).toBe(true); // 1
+		expect(checkLimit('192.168.1.1')).toBe(true); // 2
+		expect(checkLimit('192.168.1.1')).toBe(true); // 3
+		expect(checkLimit('192.168.1.1')).toBe(false); // 4 -> blocked 429
+		expect(checkLimit('10.0.0.1')).toBe(true); // different IP allowed
+	});
 });

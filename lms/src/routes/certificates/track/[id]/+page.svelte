@@ -76,7 +76,12 @@
 		<meta property="og:description" content="Verified Specialization Certificate awarded to {cert.recipientName} on NextWork Technical Authority." />
 		<meta property="og:type" content="article" />
 		<meta property="og:site_name" content="NextWork RPL AI" />
-		<meta name="twitter:card" content="summary" />
+		<meta property="og:image" content="https://rpl-ai-curriculum.couple-romance.workers.dev/api/og/cert/{data.certificateId}.svg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:type" content="image/svg+xml" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:image" content="https://rpl-ai-curriculum.couple-romance.workers.dev/api/og/cert/{data.certificateId}.svg" />
 		<meta name="twitter:title" content="{cert.trackTitle} - Specialization Certificate" />
 		<meta name="twitter:description" content="Verified Specialization Certificate awarded to {cert.recipientName}." />
 	{/if}
@@ -491,14 +496,18 @@
 		.no-print {
 			display: none !important;
 		}
+		body {
+			background: #ffffff !important;
+		}
 		.cert-page-container {
-			padding: 0;
-			max-width: 100%;
+			padding: 0 !important;
+			max-width: 100% !important;
 		}
 		.certificate-sheet {
-			border: 2px solid #000;
-			box-shadow: none;
-			padding: 0;
+			border: 2px solid #000 !important;
+			box-shadow: none !important;
+			padding: 0 !important;
+			page-break-inside: avoid;
 		}
 	}
 </style>

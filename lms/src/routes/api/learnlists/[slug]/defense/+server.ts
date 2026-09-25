@@ -1,5 +1,6 @@
 import { getDB, jsonResponse } from '$lib/server/d1';
 import { getProjectUser } from '$lib/server/project-auth';
+import { rateLimit, getClientIp, rateLimitResponse } from '$lib/server/rate-limit';
 
 const NINE_ROUTER_URL = 'https://9router.ant-joshua.my.id/v1/chat/completions';
 const DEFAULT_MODEL = 'ocg/deepseek-v4-flash';
@@ -100,6 +101,12 @@ export async function GET({ params, request, platform }: { params: { slug: strin
 
 export async function POST({ params, request, platform }: { params: { slug: string }; request: Request; platform?: any }) {
 	try {
+		const ip = getClientIp(request);
+		const limiter = rateLimit(`ai-defense:${ip}`, 10);
+		if (!limiter.allowed) {
+			return rateLimitResponse(limiter.retryAfter);
+		}
+
 		const db = getDB(platform);
 		const user = await getProjectUser(request, platform);
 		const body = await request.json().catch(() => ({}));
