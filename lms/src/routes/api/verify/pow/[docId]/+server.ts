@@ -72,6 +72,7 @@ export async function GET({ params, platform }: { params: { docId: string }; pla
 				status: 'CRYPTOGRAPHICALLY_VERIFIED',
 				issuedAt: doc.created_at,
 				viewsCount: (doc.views_count || 0) + 1,
+				endorsementsCount: doc.endorsements_count || 0,
 				author: {
 					id: userRow?.id || doc.user_id,
 					name: userRow?.display_name || userRow?.username || 'Verified Student',

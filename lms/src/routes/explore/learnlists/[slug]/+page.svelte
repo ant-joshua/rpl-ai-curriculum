@@ -233,6 +233,22 @@
 		}
 	}
 
+	async function toggleEndorse(sub: any) {
+		try {
+			const res = await fetch(`/api/verify/pow/${sub.id}/endorse`, { method: 'POST' });
+			const json = await res.json();
+			if (json.success) {
+				sub.endorsed = json.data.endorsed;
+				sub.endorsementsCount = json.data.endorsementsCount;
+				addToast(json.data.endorsed ? 'Artifact di-endorse! +1 kredibilitas builder.' : 'Endorsement dibatalkan.', 'info');
+			} else {
+				addToast(json.error || 'Gagal endorse.', 'error');
+			}
+		} catch {
+			addToast('Gagal terhubung ke server.', 'error');
+		}
+	}
+
 	// 6 Skill Axes for Radar Chart
 	const skillAxes = [
 		{ id: 'ai', label: 'AI & Agents' },
@@ -950,6 +966,14 @@
 
 								<!-- Evidence Links -->
 								<div class="sub-evidence-actions">
+									<button 
+										type="button" 
+										class="btn-ev-endorse {sub.endorsed ? 'endorsed' : ''}" 
+										onclick={() => toggleEndorse(sub)}
+										title="Peer verify and endorse this builder submission"
+									>
+										▲ Endorse <span class="endorse-badge">{sub.endorsementsCount || 0}</span>
+									</button>
 									{#each (sub.evidence || []) as ev}
 										<a href={ev.url} target="_blank" rel="noopener noreferrer" class="btn-ev-link">
 											{#if ev.type === 'repo'}
@@ -2409,6 +2433,40 @@
 	.btn-ev-link:hover {
 		background: #1e3a5f;
 		color: #ffffff;
+	}
+
+	.btn-ev-endorse {
+		font-family: inherit;
+		font-size: 0.6875rem;
+		font-weight: 700;
+		background: #f8f6f1;
+		color: #1e3a5f;
+		border: 1px solid #1e3a5f;
+		padding: 0.25rem 0.5rem;
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	.btn-ev-endorse:hover {
+		background: #1e3a5f;
+		color: #ffffff;
+	}
+	.btn-ev-endorse.endorsed {
+		background: #2d7a4f;
+		color: #ffffff;
+		border-color: #2d7a4f;
+	}
+	.endorse-badge {
+		background: #ded8cc;
+		color: #0f172a;
+		font-size: 0.625rem;
+		padding: 0.05rem 0.35rem;
+		font-weight: 800;
+	}
+	.btn-ev-endorse.endorsed .endorse-badge {
+		background: #ffffff;
+		color: #2d7a4f;
 	}
 
 	.btn-ev-inspect {

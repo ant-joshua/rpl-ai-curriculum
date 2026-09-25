@@ -115,12 +115,13 @@ export async function GET({
 				.prepare(`
 					SELECT 
 						pd.id, pd.project_slug, pd.title, pd.category, pd.evidence_urls, 
-						pd.architecture_summary, pd.skills_gained, pd.reflection, pd.views_count, pd.created_at,
+						pd.architecture_summary, pd.skills_gained, pd.reflection, pd.views_count,
+						COALESCE(pd.endorsements_count, 0) as endorsements_count, pd.created_at,
 						u.id as user_id, u.display_name as user_name, u.username as user_username, u.avatar_url as user_avatar, u.role as user_role
 					FROM portfolio_documents pd
 					LEFT JOIN users u ON u.id = pd.user_id
 					WHERE pd.is_public = 1 AND pd.project_slug IN (${placeholders})
-					ORDER BY pd.created_at DESC
+					ORDER BY endorsements_count DESC, pd.created_at DESC
 					LIMIT 30
 				`)
 				.bind(...projectSlugs)
@@ -148,6 +149,7 @@ export async function GET({
 					skillsGained: skills,
 					reflection: d.reflection || '',
 					viewsCount: d.views_count || 0,
+					endorsementsCount: d.endorsements_count || 0,
 					createdAt: d.created_at,
 				};
 			});

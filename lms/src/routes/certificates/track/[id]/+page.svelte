@@ -38,10 +38,42 @@
 			toast.success('Tautan sertifikat berhasil disalin!');
 		}
 	}
+
+	function shareLinkedInFeed() {
+		const url = encodeURIComponent(window.location.href);
+		window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${url}`, '_blank', 'width=600,height=500');
+	}
+
+	function addLinkedInCertification() {
+		if (!cert) return;
+		const url = encodeURIComponent(window.location.href);
+		const issueDate = cert.issuedAt ? new Date(cert.issuedAt) : new Date();
+		const year = issueDate.getFullYear();
+		const month = issueDate.getMonth() + 1;
+		const link = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(cert.trackTitle + ' Specialization')}&organizationName=${encodeURIComponent('NextWork RPL AI')}&issueYear=${year}&issueMonth=${month}&certUrl=${url}&certId=${encodeURIComponent(cert.certificateId || '')}`;
+		window.open(link, '_blank');
+	}
+
+	function shareTwitter() {
+		if (!cert) return;
+		const url = encodeURIComponent(window.location.href);
+		const text = encodeURIComponent(`I earned the ${cert.trackTitle} Specialization Certificate on @NextWork!\n\nVerified Certificate ID: ${cert.certificateId}\n`);
+		window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, '_blank', 'width=600,height=400');
+	}
 </script>
 
 <svelte:head>
 	<title>{cert ? `${cert.trackTitle} - Certificate` : 'Specialization Certificate'} | NextWork</title>
+	{#if cert}
+		<meta name="description" content="Verified Specialization Certificate awarded to {cert.recipientName} for completing all milestones on NextWork." />
+		<meta property="og:title" content="{cert.trackTitle} - Specialization Certificate" />
+		<meta property="og:description" content="Verified Specialization Certificate awarded to {cert.recipientName} on NextWork Technical Authority." />
+		<meta property="og:type" content="article" />
+		<meta property="og:site_name" content="NextWork RPL AI" />
+		<meta name="twitter:card" content="summary" />
+		<meta name="twitter:title" content="{cert.trackTitle} - Specialization Certificate" />
+		<meta name="twitter:description" content="Verified Specialization Certificate awarded to {cert.recipientName}." />
+	{/if}
 </svelte:head>
 
 <div class="cert-page-container">
@@ -51,11 +83,20 @@
 			← Kembali ke Katalog Proyek & Tracks
 		</a>
 		<div class="cert-actions">
+			<button class="btn-action" onclick={addLinkedInCertification} title="Add directly to your LinkedIn profile Licenses & Certifications">
+				💼 Add to LinkedIn Profile
+			</button>
+			<button class="btn-action" onclick={shareLinkedInFeed} title="Share certificate to LinkedIn feed">
+				🌐 LinkedIn Post
+			</button>
+			<button class="btn-action" onclick={shareTwitter} title="Share certificate to X">
+				𝕏 Share
+			</button>
 			<button class="btn-action" onclick={handleShare}>
-				🔗 Bagikan Sertifikat
+				🔗 Salin Link
 			</button>
 			<button class="btn-action btn-print" onclick={handlePrint}>
-				🖨️ Cetak / Simpan PDF
+				🖨️ Cetak / PDF
 			</button>
 		</div>
 	</div>

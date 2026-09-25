@@ -14,6 +14,8 @@
 	let copied = $state(false);
 	let isValidatingLedger = $state(false);
 	let ledgerVerified = $state<boolean | null>(null);
+	let endorsementsCount = $state(data.record?.endorsementsCount || 0);
+	let endorsed = $state(false);
 
 	async function handleCopyVerificationUrl() {
 		if (!browser) return;
@@ -26,6 +28,35 @@
 			}, 2500);
 		} catch {
 			addToast('Gagal menyalin tautan.', 'error');
+		}
+	}
+
+	function shareLinkedIn() {
+		if (!browser) return;
+		const url = encodeURIComponent(window.location.href);
+		window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${url}`, '_blank', 'width=600,height=500');
+	}
+
+	function shareTwitter() {
+		if (!browser) return;
+		const text = encodeURIComponent(`Cryptographically verified Proof of Work for ${record?.project?.title || 'System Milestone'} on NextWork!\n\nLedger Hash: ${record?.verificationHash?.slice(0, 14)}...`);
+		const url = encodeURIComponent(window.location.href);
+		window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, '_blank', 'width=600,height=400');
+	}
+
+	async function toggleEndorseDoc() {
+		try {
+			const res = await fetch(`/api/verify/pow/${data.docId}/endorse`, { method: 'POST' });
+			const json = await res.json();
+			if (json.success) {
+				endorsed = json.data.endorsed;
+				endorsementsCount = json.data.endorsementsCount;
+				addToast(json.data.endorsed ? 'Artifact di-endorse! +1 kredibilitas builder.' : 'Endorsement dibatalkan.', 'info');
+			} else {
+				addToast(json.error || 'Gagal endorse.', 'error');
+			}
+		} catch {
+			addToast('Gagal terhubung ke server.', 'error');
 		}
 	}
 
@@ -49,6 +80,13 @@
 	{#if record}
 		<title>Verified Proof of Work: {record.project.title} · NextWork</title>
 		<meta name="description" content="Technical recruiter verification of student architecture artifact and code evidence." />
+		<meta property="og:title" content="Verified Proof of Work: {record.project.title}" />
+		<meta property="og:description" content="{record.project.architectureSummary || 'Cryptographically verified architecture proof on NextWork.'}" />
+		<meta property="og:type" content="article" />
+		<meta property="og:site_name" content="NextWork RPL AI" />
+		<meta name="twitter:card" content="summary" />
+		<meta name="twitter:title" content="Verified PoW: {record.project.title}" />
+		<meta name="twitter:description" content="{record.project.architectureSummary || 'Cryptographically verified architecture proof.'}" />
 	{:else}
 		<title>Proof of Work Not Found · NextWork</title>
 	{/if}
@@ -72,13 +110,22 @@
 			</div>
 			<div class="rb-right">
 				<button type="button" class="btn-tool" onclick={handleCopyVerificationUrl}>
-					<span>{copied ? '✓ Copied' : '🔗 Copy Verification URL'}</span>
+					<span>{copied ? '✓ Copied' : '🔗 Copy URL'}</span>
+				</button>
+				<button type="button" class="btn-tool" onclick={shareLinkedIn} title="Share to LinkedIn feed">
+					<span>💼 LinkedIn</span>
+				</button>
+				<button type="button" class="btn-tool" onclick={shareTwitter} title="Share to X (Twitter)">
+					<span>𝕏 Share</span>
 				</button>
 				<button type="button" class="btn-tool" onclick={handlePrintDossier}>
-					<span>🖨️ Print Dossier (PDF)</span>
+					<span>🖨️ PDF</span>
+				</button>
+				<button type="button" class="btn-tool endorse {endorsed ? 'endorsed' : ''}" onclick={toggleEndorseDoc}>
+					<span>▲ Endorse {endorsementsCount}</span>
 				</button>
 				<a href={`/portfolio/${record.author.username}`} class="btn-tool highlight">
-					<span>👤 View Full Candidate Portfolio ➔</span>
+					<span>👤 Candidate ➔</span>
 				</a>
 			</div>
 		</div>
@@ -301,6 +348,20 @@
 	.btn-tool:hover {
 		background: #f1f5f9;
 		border-color: #0f172a;
+	}
+	.btn-tool.endorse {
+		background: #f8f6f1;
+		color: #1e3a5f;
+		border-color: #1e3a5f;
+	}
+	.btn-tool.endorse:hover {
+		background: #1e3a5f;
+		color: #ffffff;
+	}
+	.btn-tool.endorse.endorsed {
+		background: #2d7a4f;
+		color: #ffffff;
+		border-color: #2d7a4f;
 	}
 	.btn-tool.highlight {
 		background: #1e3a5f;

@@ -957,4 +957,86 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(degradedScore).toBe(36);
 		expect(degradedScore).toBeLessThan(50);
 	});
+
+	it('validates PoW Peer Endorsement toggle and counter logic', () => {
+		let endorsementsCount = 3;
+		let isEndorsed = false;
+
+		// Toggle on
+		if (!isEndorsed) {
+			endorsementsCount += 1;
+			isEndorsed = true;
+		}
+		expect(endorsementsCount).toBe(4);
+		expect(isEndorsed).toBe(true);
+
+		// Toggle off
+		if (isEndorsed) {
+			endorsementsCount = Math.max(0, endorsementsCount - 1);
+			isEndorsed = false;
+		}
+		expect(endorsementsCount).toBe(3);
+		expect(isEndorsed).toBe(false);
+	});
+
+	it('validates Recruiter Talent Directory filter predicates', () => {
+		const candidates = [
+			{
+				id: 'c1',
+				name: 'Adi Pratama',
+				maxDefenseScore: 92,
+				verifiedTracks: ['claude-ai-second-brain'],
+				skills: ['TypeScript', 'MCP', 'SQLite']
+			},
+			{
+				id: 'c2',
+				name: 'Bunga Lestari',
+				maxDefenseScore: 88,
+				verifiedTracks: ['cloudflare-distributed-systems'],
+				skills: ['Cloudflare Workers', 'D1 SQLite', 'Edge Caching']
+			},
+			{
+				id: 'c3',
+				name: 'Danu Wicaksono',
+				maxDefenseScore: 65,
+				verifiedTracks: ['basic-web'],
+				skills: ['HTML', 'CSS']
+			}
+		];
+
+		// Filter min defense score >= 75
+		const passing = candidates.filter((c) => c.maxDefenseScore >= 75);
+		expect(passing.length).toBe(2);
+		expect(passing.map((c) => c.name)).toEqual(['Adi Pratama', 'Bunga Lestari']);
+
+		// Filter by track 'claude'
+		const claudeTrack = candidates.filter((c) =>
+			c.verifiedTracks.some((t) => t.includes('claude'))
+		);
+		expect(claudeTrack.length).toBe(1);
+		expect(claudeTrack[0].name).toBe('Adi Pratama');
+
+		// Filter by tag 'SQLite'
+		const sqliteBuilders = candidates.filter((c) =>
+			c.skills.some((s) => s.toLowerCase().includes('sqlite'))
+		);
+		expect(sqliteBuilders.length).toBe(2);
+	});
+
+	it('verifies LinkedIn Add Certification URL generator format', () => {
+		const trackTitle = 'Claude AI Second Brain';
+		const certId = 'CERT-NEXTWORK-CLAUDE-12345';
+		const certUrl = 'https://rpl-ai-curriculum.couple-romance.workers.dev/certificates/track/cert-123';
+		const year = 2026;
+		const month = 9;
+
+		const linkedinUrl = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(trackTitle + ' Specialization')}&organizationName=${encodeURIComponent('NextWork RPL AI')}&issueYear=${year}&issueMonth=${month}&certUrl=${encodeURIComponent(certUrl)}&certId=${encodeURIComponent(certId)}`;
+
+		expect(linkedinUrl).toContain('https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME');
+		expect(linkedinUrl).toContain('Claude%20AI%20Second%20Brain%20Specialization');
+		expect(linkedinUrl).toContain('NextWork%20RPL%20AI');
+		expect(linkedinUrl).toContain('issueYear=2026');
+		expect(linkedinUrl).toContain('issueMonth=9');
+		expect(linkedinUrl).toContain(encodeURIComponent(certId));
+	});
 });

@@ -120,6 +120,9 @@
 				<a href="/explore/learnlists/create" class="btn-create-track">
 					✨ Create Track with AI / Curate ➔
 				</a>
+				<a href="/explore/talent" class="btn-talent-directory">
+					👥 Talent Directory
+				</a>
 				<a href="/projects" class="quick-link">📁 Browse Raw Projects</a>
 				<a href="/portfolio" class="quick-link">🏆 Hall of Fame</a>
 			</div>
@@ -390,6 +393,19 @@
 	}
 	.btn-create-track:hover {
 		background: #152943;
+	}
+
+	.btn-talent-directory {
+		font-size: 0.8125rem;
+		font-weight: 700;
+		background: #ffffff;
+		color: #1e3a5f;
+		padding: 0.35rem 0.75rem;
+		border: 1px solid #1e3a5f;
+		text-decoration: none;
+	}
+	.btn-talent-directory:hover {
+		background: #f8f6f1;
 	}
 
 	.quick-link {
