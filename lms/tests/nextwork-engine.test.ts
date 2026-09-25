@@ -1111,4 +1111,75 @@ describe('NextWork Engine & Universal Projects', () => {
 		const now = epochMs + 30000;
 		expect(now - epochMs < windowMs).toBe(true);
 	});
+
+	it('validates UUIDv7 RFC 9562 structure and timestamp extraction', () => {
+		const now = 1758792600000;
+		const timeHex = now.toString(16).padStart(12, '0');
+		const random1 = 'abc';
+		const random2 = '9def';
+		const random3 = '0123456789ab';
+		const uuidv7 = `${timeHex.slice(0, 8)}-${timeHex.slice(8, 12)}-7${random1}-${random2}-${random3}`;
+
+		expect(uuidv7.length).toBe(36);
+		expect(uuidv7.charAt(14)).toBe('7'); // Version 7
+
+		// Extract 48-bit timestamp back from hex prefix
+		const extractedHex = uuidv7.slice(0, 8) + uuidv7.slice(9, 13);
+		const extractedMs = parseInt(extractedHex, 16);
+		expect(extractedMs).toBe(now);
+
+		// Monotonic sort test
+		const olderId = `0191c000-0000-7000-8000-000000000000`;
+		const newerId = `0191c000-0001-7000-8000-000000000000`;
+		expect(olderId < newerId).toBe(true);
+	});
+
+	it('verifies Snowflake 64-bit ID composition and bitwise unpack', () => {
+		const customEpoch = 1704067200000n;
+		const now = 1758792600000n;
+		const delta = now - customEpoch;
+		const machineId = 7n;
+		const seq = 42n;
+
+		const snowflake = (delta << 22n) | (machineId << 12n) | seq;
+		expect(typeof snowflake).toBe('bigint');
+		expect(snowflake > 0n).toBe(true);
+
+		// Unpack bits
+		const unpackedSeq = snowflake & 0xfffn; // 12 bits
+		const unpackedMachine = (snowflake >> 12n) & 0x3ffn; // 10 bits
+		const unpackedDelta = snowflake >> 22n; // 41 bits
+
+		expect(unpackedSeq).toBe(seq);
+		expect(unpackedMachine).toBe(machineId);
+		expect(unpackedDelta).toBe(delta);
+	});
+
+	it('elects highest LSN replica during PostgreSQL HA failover', () => {
+		const replicas = [
+			{ id: 'replica-us', lsn: 10450, lagMs: 400 },
+			{ id: 'replica-sg', lsn: 11980, lagMs: 15 },
+			{ id: 'replica-eu', lsn: 11200, lagMs: 120 },
+		];
+
+		const electedMaster = [...replicas].sort((a, b) => b.lsn - a.lsn)[0];
+		expect(electedMaster.id).toBe('replica-sg');
+		expect(electedMaster.lsn).toBe(11980);
+	});
+
+	it('computes PgBouncer transaction pooling multiplexing ratio', () => {
+		const concurrentClients = 5000;
+		const maxPhysicalConns = 150;
+		const clientsPerPhysicalConn = 40;
+
+		const directConns = concurrentClients; // 5000 processes (CRASH OOM!)
+		expect(directConns).toBeGreaterThan(maxPhysicalConns);
+
+		const pooledConns = Math.min(
+			maxPhysicalConns,
+			Math.ceil(concurrentClients / clientsPerPhysicalConn)
+		);
+		expect(pooledConns).toBe(125);
+		expect(pooledConns).toBeLessThanOrEqual(maxPhysicalConns);
+	});
 });
