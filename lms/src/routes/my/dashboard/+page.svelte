@@ -103,6 +103,56 @@
 		}
 	}
 
+	// Reply modal state
+	let replyModalInquiry = $state<any>(null);
+	let replyDraft = $state('');
+	let sendingReply = $state(false);
+	let replyError = $state('');
+
+	function openReplyModal(inq: any) {
+		replyModalInquiry = inq;
+		replyDraft = `Halo ${inq.recruiter_name}, terima kasih atas tawarannya untuk posisi ${inq.target_role} di ${inq.company_name}. Saya tertarik untuk mendiskusikan lebih lanjut mengenai kesempatan ini.`;
+		replyError = '';
+	}
+
+	function closeReplyModal() {
+		replyModalInquiry = null;
+		replyDraft = '';
+		replyError = '';
+	}
+
+	async function submitCandidateReply() {
+		if (!replyModalInquiry || !replyDraft.trim()) return;
+		sendingReply = true;
+		replyError = '';
+		try {
+			const res = await fetch(`/api/my/inquiries/${replyModalInquiry.id}/reply`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
+				},
+				body: JSON.stringify({ replyMessage: replyDraft })
+			});
+			const json = await res.json().catch(() => null);
+			if (json?.success) {
+				const inqId = replyModalInquiry.id;
+				inquiries = inquiries.map((inq) =>
+					inq.id === inqId
+						? { ...inq, status: 'contacted', reply_message: replyDraft, replied_at: json.repliedAt }
+						: inq
+				);
+				closeReplyModal();
+			} else {
+				replyError = json?.error || 'Gagal mengirim balasan.';
+			}
+		} catch (err: any) {
+			replyError = err.message || 'Terjadi kesalahan jaringan.';
+		} finally {
+			sendingReply = false;
+		}
+	}
+
 	onMount(() => {
 		if (!browser) return;
 		claimDailyLogin();
@@ -282,14 +332,27 @@
 							<span class="inq-badge {inq.status}">{inq.status.toUpperCase()}</span>
 						</div>
 						<p class="inq-msg">"{inq.message}"</p>
+						{#if inq.reply_message}
+							<div class="inq-replied-box">
+								<span class="replied-label">✓ Respon Terkirim ({timeAgo(inq.replied_at || inq.created_at)}):</span>
+								<p class="replied-text">{inq.reply_message}</p>
+							</div>
+						{/if}
 						<div class="inq-bottom">
 							<span class="inq-author">👤 {inq.recruiter_name} ({inq.recruiter_email})</span>
 							<div class="inq-btns">
+								<button
+									type="button"
+									class="inq-act reply-direct"
+									onclick={() => openReplyModal(inq)}
+								>
+									💬 Balas Cepat
+								</button>
 								<a
 									href={`mailto:${inq.recruiter_email}?subject=Re: Peluang ${encodeURIComponent(inq.target_role)} di ${encodeURIComponent(inq.company_name)}`}
 									class="inq-act reply"
 								>
-									✉️ Balas Email
+									✉️ Email
 								</a>
 								{#if inq.status === 'pending'}
 									<button
@@ -315,6 +378,75 @@
 				{/each}
 			</div>
 		</section>
+	{/if}
+
+	<!-- Modal Balas Recruiter -->
+	{#if replyModalInquiry}
+		<div class="modal-backdrop" onclick={closeReplyModal}>
+			<div class="modal-card" onclick={(e) => e.stopPropagation()}>
+				<div class="modal-header">
+					<div class="modal-badge">DIRECT RESPONSE</div>
+					<h3 class="modal-title">Balas Undangan: {replyModalInquiry.company_name}</h3>
+					<p class="modal-sub">
+						Kirim pesan balasan langsung ke <strong>{replyModalInquiry.recruiter_name}</strong> ({replyModalInquiry.recruiter_email}) untuk posisi <em>{replyModalInquiry.target_role}</em>.
+					</p>
+				</div>
+
+				{#if replyError}
+					<div class="modal-error">
+						⚠️ {replyError}
+					</div>
+				{/if}
+
+				<div class="modal-body">
+					<label for="reply-textarea" class="modal-label">Pesan Balasan:</label>
+					<textarea
+						id="reply-textarea"
+						bind:value={replyDraft}
+						rows="5"
+						class="modal-textarea"
+						placeholder="Tuliskan respon atau konfirmasi kesediaan jadwal interview Anda..."
+					></textarea>
+
+					<div class="template-chips">
+						<span class="chips-label">Template Cepat:</span>
+						<button
+							type="button"
+							class="chip-btn"
+							onclick={() => (replyDraft = `Halo ${replyModalInquiry.recruiter_name}, terima kasih banyak atas tawarannya! Saya sangat tertarik dengan posisi ${replyModalInquiry.target_role}. Saya bersedia untuk wawancara teknis via Google Meet minggu ini.`)}
+						>
+							✅ Tertarik & Jadwalkan Call
+						</button>
+						<button
+							type="button"
+							class="chip-btn"
+							onclick={() => (replyDraft = `Halo ${replyModalInquiry.recruiter_name}, terima kasih atas tawarannya. Saat ini saya sedang fokus pada proyek edge systems, namun sangat terbuka untuk saling terhubung via LinkedIn untuk peluang mendatang.`)}
+						>
+							🤝 Terhubung untuk Nanti
+						</button>
+					</div>
+				</div>
+
+				<div class="modal-actions">
+					<button
+						type="button"
+						class="btn-modal-cancel"
+						onclick={closeReplyModal}
+						disabled={sendingReply}
+					>
+						Batal
+					</button>
+					<button
+						type="button"
+						class="btn-modal-send"
+						onclick={submitCandidateReply}
+						disabled={sendingReply || !replyDraft.trim()}
+					>
+						{sendingReply ? 'Mengirim...' : '🚀 Kirim Respon Resmi'}
+					</button>
+				</div>
+			</div>
+		</div>
 	{/if}
 
 	<!-- Grid: Courses + Side panel -->
@@ -873,6 +1005,15 @@
 		color: #ffffff;
 	}
 
+	.inq-act.reply-direct {
+		background: #0f172a;
+		color: #f8f6f1;
+	}
+
+	.inq-act.reply-direct:hover {
+		background: #1e3a5f;
+	}
+
 	.inq-act.confirm {
 		background: #2d7a4f;
 		color: #ffffff;
@@ -881,6 +1022,175 @@
 	.inq-act.archive {
 		background: #ffffff;
 		color: #64748b;
+	}
+
+	.inq-replied-box {
+		background: #f0fdf4;
+		border: 1px solid #86efac;
+		padding: 8px 12px;
+		margin-bottom: 12px;
+	}
+
+	.replied-label {
+		display: block;
+		font-family: monospace;
+		font-size: 10px;
+		font-weight: 700;
+		color: #166534;
+		margin-bottom: 4px;
+	}
+
+	.replied-text {
+		font-size: 12px;
+		color: #14532d;
+		margin: 0;
+		line-height: 1.4;
+	}
+
+	/* Direct Response Modal */
+	.modal-backdrop {
+		position: fixed;
+		inset: 0;
+		background: rgba(15, 23, 42, 0.6);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 999;
+		padding: 16px;
+	}
+
+	.modal-card {
+		background: #ffffff;
+		border: 2px solid #0f172a;
+		max-width: 580px;
+		width: 100%;
+		padding: 24px;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	.modal-badge {
+		font-family: monospace;
+		font-size: 10px;
+		font-weight: 800;
+		background: #1e3a5f;
+		color: #ffffff;
+		padding: 2px 6px;
+		display: inline-block;
+		margin-bottom: 6px;
+	}
+
+	.modal-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 18px;
+		font-weight: 700;
+		color: #0f172a;
+		margin: 0 0 4px 0;
+	}
+
+	.modal-sub {
+		font-size: 12px;
+		color: #475569;
+		margin: 0;
+	}
+
+	.modal-error {
+		background: #fef2f2;
+		border: 1px solid #f87171;
+		color: #991b1b;
+		padding: 8px 12px;
+		font-size: 12px;
+	}
+
+	.modal-body {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.modal-label {
+		font-size: 12px;
+		font-weight: 700;
+		color: #1e293b;
+	}
+
+	.modal-textarea {
+		width: 100%;
+		border: 1px solid #0f172a;
+		padding: 10px;
+		font-size: 13px;
+		font-family: inherit;
+		line-height: 1.5;
+		resize: vertical;
+		background: #f8f6f1;
+	}
+
+	.modal-textarea:focus {
+		outline: 2px solid #1e3a5f;
+		background: #ffffff;
+	}
+
+	.template-chips {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin-top: 4px;
+	}
+
+	.chips-label {
+		font-family: monospace;
+		font-size: 10px;
+		color: #64748b;
+		font-weight: 700;
+	}
+
+	.chip-btn {
+		background: #f1f5f9;
+		border: 1px solid #cbd5e1;
+		padding: 6px 10px;
+		font-size: 11px;
+		text-align: left;
+		cursor: pointer;
+		color: #1e293b;
+		transition: background 0.1s ease;
+	}
+
+	.chip-btn:hover {
+		background: #e2e8f0;
+	}
+
+	.modal-actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 10px;
+		border-top: 1px solid #ded8cc;
+		padding-top: 14px;
+	}
+
+	.btn-modal-cancel {
+		background: #ffffff;
+		border: 1px solid #cbd5e1;
+		color: #475569;
+		padding: 8px 14px;
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.btn-modal-send {
+		background: #1e3a5f;
+		border: 1px solid #0f172a;
+		color: #ffffff;
+		padding: 8px 16px;
+		font-size: 12px;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.btn-modal-send:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
 	}
 
 /* XP Ring widget */

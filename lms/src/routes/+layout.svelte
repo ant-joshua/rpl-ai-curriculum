@@ -51,7 +51,8 @@
 		}
 		return [
 			{ href: auth.isLoggedIn || user.isLoggedIn ? '/dashboard' : '/', icon: 'home', label: 'Dashboard' },
-			{ href: '/projects', icon: 'rocket', label: 'Labs & Tracks' },
+			{ href: '/tracks', icon: 'compass', label: 'Career Tracks' },
+			{ href: '/projects', icon: 'rocket', label: 'Labs & Projects' },
 			{ href: '/catalog', icon: 'book', label: 'Courses' },
 			{ href: '/portfolio', icon: 'award', label: 'Showcase Hub' },
 			{ href: '/my/profile', icon: 'user', label: 'My Space' },
@@ -59,6 +60,7 @@
 	});
 
 	const secondaryTools = [
+		{ href: '/tracks/missions', icon: 'check-square', label: 'Daily Mission Hub' },
 		{ href: '/explore/learnlists', icon: 'compass', label: 'Explore LearnLists' },
 		{ href: '/whiteboard', icon: 'layers', label: 'Whiteboard & Simulator' },
 		{ href: '/create', icon: 'sparkles', label: 'AI Lab Builder' },

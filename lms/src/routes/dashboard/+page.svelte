@@ -2,6 +2,7 @@
 	import { t } from '$lib/stores/i18n';
 	import type { PageData } from './$types';
 	import WelcomeCard from '$lib/components/dashboard/WelcomeCard.svelte';
+	import DailyMissionWidget from '$lib/components/dashboard/DailyMissionWidget.svelte';
 	import ContinueLearning from '$lib/components/dashboard/ContinueLearning.svelte';
 	import DeadlinesWidget from '$lib/components/dashboard/DeadlinesWidget.svelte';
 	import RecentActivity from '$lib/components/dashboard/RecentActivity.svelte';
@@ -34,6 +35,9 @@
 		{totalEnrollments}
 		{averageProgress}
 	/>
+
+	<!-- Today's Focus Mission Companion -->
+	<DailyMissionWidget />
 
 	<!-- Continue Learning -->
 	<ContinueLearning courses={activeCourses} />

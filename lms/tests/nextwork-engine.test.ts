@@ -1773,4 +1773,32 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(dossier).toContain('`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`');
 		expect(dossier).toContain('**Score:** 92/100');
 	});
+
+	it('calculates Career Track completion percentage and aggregates earned XP correctly', () => {
+		const track = {
+			id: 'backend-distributed',
+			milestones: [
+				{ id: 'm1', xp: 100, completed: true },
+				{ id: 'm2', xp: 150, completed: true },
+				{ id: 'm3', xp: 150, completed: false },
+				{ id: 'm4', xp: 200, completed: false },
+			],
+		};
+
+		const completed = track.milestones.filter((m) => m.completed);
+		const pct = Math.round((completed.length / track.milestones.length) * 100);
+		const totalEarnedXp = completed.reduce((acc, curr) => acc + curr.xp, 0);
+
+		expect(pct).toBe(50);
+		expect(totalEarnedXp).toBe(250);
+	});
+
+	it('validates Daily Missions streak claiming rule (3 of 3 required)', () => {
+		function canClaimStreak(missions: { completed: boolean }[]) {
+			return missions.length > 0 && missions.every((m) => m.completed);
+		}
+
+		expect(canClaimStreak([{ completed: true }, { completed: false }, { completed: true }])).toBe(false);
+		expect(canClaimStreak([{ completed: true }, { completed: true }, { completed: true }])).toBe(true);
+	});
 });

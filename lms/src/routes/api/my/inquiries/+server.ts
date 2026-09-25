@@ -21,7 +21,7 @@ export async function GET({ request, locals, platform }: { request: Request; loc
 		const db = getDB(platform);
 		const { results } = await db
 			.prepare(
-				`SELECT id, recruiter_name, company_name, recruiter_email, target_role, message, status, created_at
+				`SELECT id, recruiter_name, company_name, recruiter_email, target_role, message, status, reply_message, replied_at, created_at
 				 FROM recruiter_inquiries
 				 WHERE candidate_id = ?
 				 ORDER BY created_at DESC`

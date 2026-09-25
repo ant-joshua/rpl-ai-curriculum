@@ -38,6 +38,8 @@
 	});
 
 	const pages: PaletteItem[] = [
+		{ id: 'tracks', title: 'Career Tracks Hub', description: 'Jalur karir terpandu & arsitektur roadmaps', href: '/tracks', category: 'Pages', keywords: 'career tracks roadmap backend data sre ai path', icon: '🗺️' },
+		{ id: 'daily-missions', title: "Today's Mission Companion", description: 'Misi deliberate practice harian, streak & XP bonus', href: '/tracks/missions', category: 'Pages', keywords: 'daily missions quest streak deliberate practice focus today', icon: '🎯' },
 		{ id: 'dashboard', title: 'Dashboard', description: 'Halaman utama', href: '/', category: 'Pages', keywords: 'home beranda dashboard main', icon: '🏠' },
 		{ id: 'catalog', title: 'Catalog', description: 'Jelajahi kursus & modul', href: '/catalog', category: 'Modules', keywords: 'catalog courses kursus modul belajar materi', icon: '📚' },
 		{ id: 'path', title: 'Learning Path', description: 'Learning path & roadmap', href: '/path', category: 'Modules', keywords: 'path roadmap learning jalur belajar', icon: '🗺️' },

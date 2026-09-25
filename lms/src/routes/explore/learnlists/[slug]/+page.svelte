@@ -114,6 +114,89 @@
 		setTimeout(() => (adrCopied = false), 3000);
 	}
 
+	// --- Architecture Cost Calculator State ---
+	let calcRps = $state(1500);
+	let calcReadPct = $state(85);
+	let calcStorageGb = $state(80);
+	let calcAiQueriesPerDay = $state(5000);
+	let calcReportCopied = $state(false);
+
+	let calcMetrics = $derived.by(() => {
+		const totalMonthlyReqs = calcRps * 86400 * 30;
+		const totalReqMillions = totalMonthlyReqs / 1_000_000;
+		const writeReqMillions = (totalMonthlyReqs * ((100 - calcReadPct) / 100)) / 1_000_000;
+		const estBandwidthGb = (totalMonthlyReqs * 2.5) / (1024 * 1024);
+
+		// Cloudflare Edge Stack
+		const cfWorkers = 5 + Math.max(0, (totalReqMillions - 10) * 0.5);
+		const cfD1 = writeReqMillions * 0.75;
+		const cfR2 = calcStorageGb * 0.015;
+		const cfAi = calcAiQueriesPerDay * 30 * 0.0002;
+		const cfTotal = Math.round(cfWorkers + cfD1 + cfR2 + cfAi);
+
+		// AWS Traditional Multi-AZ Stack
+		const awsAlb = 42;
+		const ecsTasks = Math.max(2, Math.ceil(calcRps / 400));
+		const awsEcs = ecsTasks * 38;
+		const awsRds = 160 + writeReqMillions * 0.2;
+		const awsEgress = estBandwidthGb * 0.09;
+		const awsAi = calcAiQueriesPerDay * 30 * 0.002;
+		const awsTotal = Math.round(awsAlb + awsEcs + awsRds + awsEgress + awsAi);
+
+		const savings = Math.max(0, awsTotal - cfTotal);
+		const savingsPct = awsTotal > 0 ? Math.round((savings / awsTotal) * 100) : 0;
+
+		return {
+			totalReqMillions: totalReqMillions.toFixed(1),
+			estBandwidthGb: Math.round(estBandwidthGb),
+			cfTotal,
+			cfWorkers: Math.round(cfWorkers),
+			cfD1: Math.round(cfD1),
+			cfR2: Math.round(cfR2),
+			cfAi: Math.round(cfAi),
+			awsTotal,
+			awsAlb: Math.round(awsAlb),
+			awsEcs: Math.round(awsEcs),
+			awsRds: Math.round(awsRds),
+			awsEgress: Math.round(awsEgress),
+			awsAi: Math.round(awsAi),
+			savings,
+			savingsPct
+		};
+	});
+
+	function copyCostAnalysisMarkdown() {
+		const m = calcMetrics;
+		const md = `### 📊 Architecture Cost & Latency Benchmark Report
+**Target Load:** ${calcRps.toLocaleString()} RPS (~${m.totalReqMillions}M reqs/mo)
+**Read / Write Ratio:** ${calcReadPct}% Read / ${100 - calcReadPct}% Write
+**Persistent Storage:** ${calcStorageGb} GB
+**AI Co-Pilot Invocations:** ${(calcAiQueriesPerDay * 30).toLocaleString()} / month
+
+#### ☁️ Cloudflare Edge Architecture: $${m.cfTotal.toLocaleString()} / mo
+- Workers Compute (300+ Edge POPs): $${m.cfWorkers.toLocaleString()}
+- Cloudflare D1 Edge SQLite: $${m.cfD1.toLocaleString()}
+- R2 Object Storage (Zero Egress): $${m.cfR2.toLocaleString()}
+- Edge 9router Inference: $${m.cfAi.toLocaleString()}
+- **Estimated p95 Global Latency:** 14-25 ms
+
+#### 🏢 AWS Multi-Region Container Architecture: $${m.awsTotal.toLocaleString()} / mo
+- ALB + WAF Ingress: $${m.awsAlb.toLocaleString()}
+- ECS Fargate Compute Tasks: $${m.awsEcs.toLocaleString()}
+- RDS Multi-AZ PostgreSQL: $${m.awsRds.toLocaleString()}
+- CloudFront / S3 Data Egress ($0.09/GB): $${m.awsEgress.toLocaleString()}
+- External OpenAI API: $${m.awsAi.toLocaleString()}
+- **Estimated p95 Global Latency:** 120-220 ms
+
+---
+**Net Monthly Savings:** $${m.savings.toLocaleString()} / month (${m.savingsPct}% Cost Reduction)
+*Generated via NextWork LMS Architecture Decision Lab*`;
+
+		navigator.clipboard.writeText(md);
+		calcReportCopied = true;
+		setTimeout(() => (calcReportCopied = false), 3000);
+	}
+
 	// --- AI Architecture Defense State ---
 	let defenseLoading = $state(false);
 	let defenseSubmitting = $state(false);
@@ -1317,6 +1400,178 @@
 							{filterItem.label}
 						</button>
 					{/each}
+				</div>
+
+				<!-- Interactive Architecture Cost & Scenario Calculator -->
+				<div class="cost-calc-panel">
+					<div class="calc-header">
+						<div>
+							<span class="calc-badge">SYSTEMS BENCHMARK & SIMULATOR</span>
+							<h3 class="calc-title">Interactive Architecture Cost & Latency Calculator</h3>
+							<p class="calc-desc">
+								Simulasikan beban traffic riil dan bandingkan profil biaya Cloudflare Edge vs AWS Traditional Multi-Region.
+							</p>
+						</div>
+						<button type="button" class="btn-copy-calc" onclick={copyCostAnalysisMarkdown}>
+							{calcReportCopied ? '✓ Disalin ke Clipboard!' : '📑 Copy Cost Report (MD)'}
+						</button>
+					</div>
+
+					<div class="calc-inputs-grid">
+						<div class="calc-input-group">
+							<div class="calc-label-row">
+								<span class="calc-label">Target Traffic (RPS)</span>
+								<span class="calc-val-pill">{calcRps.toLocaleString()} req/s</span>
+							</div>
+							<input
+								type="range"
+								min="100"
+								max="20000"
+								step="100"
+								bind:value={calcRps}
+								class="calc-range"
+							/>
+							<span class="calc-subtext">~{calcMetrics.totalReqMillions} Juta request/bulan</span>
+						</div>
+
+						<div class="calc-input-group">
+							<div class="calc-label-row">
+								<span class="calc-label">Rasio Read vs Write</span>
+								<span class="calc-val-pill">{calcReadPct}% Read / {100 - calcReadPct}% Write</span>
+							</div>
+							<input
+								type="range"
+								min="50"
+								max="98"
+								step="1"
+								bind:value={calcReadPct}
+								class="calc-range"
+							/>
+							<span class="calc-subtext">D1 gratis read, bayar write row</span>
+						</div>
+
+						<div class="calc-input-group">
+							<div class="calc-label-row">
+								<span class="calc-label">Storage & Static Assets</span>
+								<span class="calc-val-pill">{calcStorageGb} GB</span>
+							</div>
+							<input
+								type="range"
+								min="10"
+								max="1000"
+								step="10"
+								bind:value={calcStorageGb}
+								class="calc-range"
+							/>
+							<span class="calc-subtext">Est. bandwidth ~{calcMetrics.estBandwidthGb.toLocaleString()} GB/bulan</span>
+						</div>
+
+						<div class="calc-input-group">
+							<div class="calc-label-row">
+								<span class="calc-label">AI Co-Pilot Invocations</span>
+								<span class="calc-val-pill">{calcAiQueriesPerDay.toLocaleString()} req/hari</span>
+							</div>
+							<input
+								type="range"
+								min="500"
+								max="50000"
+								step="500"
+								bind:value={calcAiQueriesPerDay}
+								class="calc-range"
+							/>
+							<span class="calc-subtext">{(calcAiQueriesPerDay * 30).toLocaleString()} inferensi/bulan</span>
+						</div>
+					</div>
+
+					<div class="calc-results-grid">
+						<!-- Cloudflare Stack -->
+						<div class="calc-card cf-stack">
+							<div class="calc-card-badge">RECOMMENDED · EDGE NATIVE</div>
+							<h4 class="calc-card-name">Cloudflare Edge Architecture</h4>
+							<div class="calc-card-price">
+								<span class="currency">$</span>
+								<span class="amount">{calcMetrics.cfTotal.toLocaleString()}</span>
+								<span class="period">/ bulan</span>
+							</div>
+
+							<div class="calc-breakdown">
+								<div class="breakdown-row">
+									<span>Workers Compute (300+ POPs)</span>
+									<strong>${calcMetrics.cfWorkers}</strong>
+								</div>
+								<div class="breakdown-row">
+									<span>D1 SQLite (writes only)</span>
+									<strong>${calcMetrics.cfD1}</strong>
+								</div>
+								<div class="breakdown-row">
+									<span>R2 Storage (0 Egress!)</span>
+									<strong>${calcMetrics.cfR2}</strong>
+								</div>
+								<div class="breakdown-row">
+									<span>Edge 9router AI</span>
+									<strong>${calcMetrics.cfAi}</strong>
+								</div>
+							</div>
+
+							<div class="calc-metric-highlight cf">
+								<span>⚡ p95 Latency:</span>
+								<strong>14-25 ms (Global Edge)</strong>
+							</div>
+						</div>
+
+						<!-- AWS Stack -->
+						<div class="calc-card aws-stack">
+							<div class="calc-card-badge aws">TRADITIONAL · MULTI-REGION</div>
+							<h4 class="calc-card-name">AWS Fargate + RDS Stack</h4>
+							<div class="calc-card-price">
+								<span class="currency">$</span>
+								<span class="amount">{calcMetrics.awsTotal.toLocaleString()}</span>
+								<span class="period">/ bulan</span>
+							</div>
+
+							<div class="calc-breakdown">
+								<div class="breakdown-row">
+									<span>ALB + WAF Ingress</span>
+									<strong>${calcMetrics.awsAlb}</strong>
+								</div>
+								<div class="breakdown-row">
+									<span>ECS Fargate Tasks</span>
+									<strong>${calcMetrics.awsEcs}</strong>
+								</div>
+								<div class="breakdown-row">
+									<span>RDS Multi-AZ Postgres</span>
+									<strong>${calcMetrics.awsRds}</strong>
+								</div>
+								<div class="breakdown-row">
+									<span>S3/CloudFront Egress ($0.09/GB)</span>
+									<strong>${calcMetrics.awsEgress}</strong>
+								</div>
+								<div class="breakdown-row">
+									<span>External OpenAI API</span>
+									<strong>${calcMetrics.awsAi}</strong>
+								</div>
+							</div>
+
+							<div class="calc-metric-highlight aws">
+								<span>⏱️ p95 Latency:</span>
+								<strong>120-220 ms (Single Region / WAN)</strong>
+							</div>
+						</div>
+
+						<!-- Savings Callout -->
+						<div class="calc-card savings-summary">
+							<div class="savings-kicker">NET SAVINGS IMPACT</div>
+							<div class="savings-pct">{calcMetrics.savingsPct}%</div>
+							<div class="savings-text">
+								Hemat hingga <strong>${calcMetrics.savings.toLocaleString()}</strong> per bulan dengan latensi 6x lebih cepat dan zero cold start.
+							</div>
+							<div class="savings-features">
+								<div class="feat-item">✓ Zero egress fee trap</div>
+								<div class="feat-item">✓ Auto-scale instan ke 300+ kota</div>
+								<div class="feat-item">✓ D1 local SQLite micro-cache</div>
+							</div>
+						</div>
+					</div>
 				</div>
 
 				<!-- ADR Cards Grid -->
@@ -3305,5 +3560,276 @@
 		font-size: 0.75rem;
 		color: #334155;
 		line-height: 1.4;
+	}
+
+	/* INTERACTIVE ARCHITECTURE COST CALCULATOR */
+	.cost-calc-panel {
+		background: #f8f6f1;
+		border: 2px solid #0f172a;
+		padding: 1.5rem;
+		margin-bottom: 2rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+	}
+
+	.calc-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 1rem;
+		flex-wrap: wrap;
+	}
+
+	.calc-badge {
+		font-family: monospace;
+		font-size: 0.625rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		background: #1e3a5f;
+		color: #ffffff;
+		padding: 0.2rem 0.5rem;
+		display: inline-block;
+		margin-bottom: 0.4rem;
+	}
+
+	.calc-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.25rem;
+		font-weight: 700;
+		color: #0f172a;
+		margin: 0 0 0.25rem 0;
+	}
+
+	.calc-desc {
+		font-size: 0.8125rem;
+		color: #475569;
+		margin: 0;
+	}
+
+	.btn-copy-calc {
+		background: #ffffff;
+		color: #1e3a5f;
+		border: 1px solid #1e3a5f;
+		padding: 0.5rem 0.875rem;
+		font-size: 0.75rem;
+		font-weight: 700;
+		cursor: pointer;
+		white-space: nowrap;
+		transition: all 0.15s ease;
+	}
+
+	.btn-copy-calc:hover {
+		background: #1e3a5f;
+		color: #ffffff;
+	}
+
+	.calc-inputs-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 1rem;
+		background: #ffffff;
+		border: 1px solid #ded8cc;
+		padding: 1.25rem;
+	}
+
+	.calc-input-group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+
+	.calc-label-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+
+	.calc-label {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: #1e293b;
+	}
+
+	.calc-val-pill {
+		font-family: monospace;
+		font-size: 0.6875rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		background: #e2e8f0;
+		padding: 0.15rem 0.4rem;
+		border-radius: 3px;
+	}
+
+	.calc-range {
+		width: 100%;
+		accent-color: #1e3a5f;
+		cursor: pointer;
+	}
+
+	.calc-subtext {
+		font-size: 0.6875rem;
+		color: #64748b;
+	}
+
+	.calc-results-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+		gap: 1rem;
+	}
+
+	.calc-card {
+		background: #ffffff;
+		border: 1px solid #0f172a;
+		padding: 1.25rem;
+		display: flex;
+		flex-direction: column;
+		position: relative;
+	}
+
+	.calc-card.cf-stack {
+		border-top: 4px solid #2d7a4f;
+	}
+
+	.calc-card.aws-stack {
+		border-top: 4px solid #b8860b;
+	}
+
+	.calc-card.savings-summary {
+		background: #1e3a5f;
+		color: #ffffff;
+		border-top: 4px solid #f59e0b;
+		justify-content: center;
+		text-align: center;
+	}
+
+	.calc-card-badge {
+		font-family: monospace;
+		font-size: 0.5625rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		color: #2d7a4f;
+		margin-bottom: 0.25rem;
+	}
+
+	.calc-card-badge.aws {
+		color: #b8860b;
+	}
+
+	.calc-card-name {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.05rem;
+		font-weight: 700;
+		color: #0f172a;
+		margin: 0 0 0.5rem 0;
+	}
+
+	.calc-card-price {
+		display: flex;
+		align-items: baseline;
+		gap: 0.2rem;
+		margin-bottom: 1rem;
+		padding-bottom: 0.75rem;
+		border-bottom: 1px dashed #cbd5e1;
+	}
+
+	.calc-card-price .currency {
+		font-size: 1rem;
+		font-weight: 700;
+		color: #0f172a;
+	}
+
+	.calc-card-price .amount {
+		font-family: monospace;
+		font-size: 1.85rem;
+		font-weight: 800;
+		color: #0f172a;
+	}
+
+	.calc-card-price .period {
+		font-size: 0.75rem;
+		color: #64748b;
+	}
+
+	.calc-breakdown {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		margin-bottom: 1rem;
+		flex-grow: 1;
+	}
+
+	.breakdown-row {
+		display: flex;
+		justify-content: space-between;
+		font-size: 0.75rem;
+		color: #475569;
+	}
+
+	.breakdown-row strong {
+		font-family: monospace;
+		color: #0f172a;
+	}
+
+	.calc-metric-highlight {
+		padding: 0.5rem;
+		font-size: 0.75rem;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		background: #f1f5f9;
+		border-left: 3px solid #64748b;
+	}
+
+	.calc-metric-highlight.cf {
+		background: #f0fdf4;
+		border-left-color: #2d7a4f;
+		color: #166534;
+	}
+
+	.calc-metric-highlight.aws {
+		background: #fffbeb;
+		border-left-color: #b8860b;
+		color: #92400e;
+	}
+
+	.savings-kicker {
+		font-family: monospace;
+		font-size: 0.625rem;
+		font-weight: 800;
+		letter-spacing: 0.1em;
+		color: #f59e0b;
+		margin-bottom: 0.25rem;
+	}
+
+	.savings-pct {
+		font-family: monospace;
+		font-size: 3rem;
+		font-weight: 900;
+		color: #ffffff;
+		line-height: 1;
+		margin-bottom: 0.5rem;
+	}
+
+	.savings-text {
+		font-size: 0.8125rem;
+		color: #e2e8f0;
+		line-height: 1.4;
+		margin-bottom: 1rem;
+	}
+
+	.savings-features {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		text-align: left;
+		background: rgba(255, 255, 255, 0.1);
+		padding: 0.75rem;
+	}
+
+	.feat-item {
+		font-size: 0.75rem;
+		color: #f8f6f1;
+		font-family: monospace;
 	}
 </style>
