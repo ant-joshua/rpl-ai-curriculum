@@ -810,10 +810,54 @@
 		};
 	});
 
+	let showPostMortemModal = $state(false);
+	let incidentStartTime = $state<number>(0);
+	let generatedPostMortem = $state<{
+		title: string;
+		severity: string;
+		mttrMinutes: number;
+		revenueLossEst: string;
+		timeline: { time: string; event: string }[];
+		rootCause: string;
+		actionItems: string[];
+	} | null>(null);
+
+	function generatePostMortem(drill: IncidentDrill) {
+		const elapsedSeconds = Math.max(18, Math.round((Date.now() - incidentStartTime) / 1000));
+		const mttrMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
+		const revenueLossEst = `$${(mttrMinutes * 1420).toLocaleString()}`;
+
+		const now = new Date();
+		const t0 = new Date(now.getTime() - elapsedSeconds * 1000).toLocaleTimeString();
+		const t1 = new Date(now.getTime() - Math.round(elapsedSeconds * 0.7) * 1000).toLocaleTimeString();
+		const t2 = new Date(now.getTime() - Math.round(elapsedSeconds * 0.2) * 1000).toLocaleTimeString();
+		const t3 = now.toLocaleTimeString();
+
+		return {
+			title: drill.title,
+			severity: 'P0 - CRITICAL PRODUCTION OUTAGE',
+			mttrMinutes,
+			revenueLossEst,
+			timeline: [
+				{ time: t0, event: `PagerDuty trigger: ${drill.title} terdeteksi oleh Prometheus AlertManager.` },
+				{ time: t1, event: `On-call engineer acknowledged alert. Gejala: ${drill.symptoms.join(', ')}.` },
+				{ time: t2, event: `Mitigasi topologi arsitektur sistem dieksekusi: ${drill.hint}.` },
+				{ time: t3, event: 'Metrik pulih ke baseline: Latensi normal, error rate <0.1%, SLA SLA 99.99% tercapai kembali.' },
+			],
+			rootCause: drill.brief,
+			actionItems: [
+				'Tambahkan auto-scaling policy & alert threshold di 70% connection capacity.',
+				'Implementasikan circuit breaker fallback otomatis sebelum request membanjiri downstream database.',
+				'Dokumentasikan runbook mitigasi di engineering handbook & sertakan dalam on-call rotation drill.',
+			],
+		};
+	}
+
 	// SRE Incident Drill Trigger & Verification
 	function triggerIncidentDrill(drill: IncidentDrill) {
 		activeDrill = drill;
 		showDrillsModal = false;
+		incidentStartTime = Date.now();
 		if (drill.id === 'black-friday') {
 			chaosLatencySpike = true;
 			trafficRps = 8000;
@@ -829,10 +873,13 @@
 		if (!activeDrill) return;
 		const isResolved = activeDrill.checkResolved(nodes, edges);
 		if (isResolved) {
+			const targetDrill = activeDrill;
 			const earnedXp = activeDrill.rewardXp;
 			chaosLatencySpike = false;
 			chaosDbKilled = false;
 			chaosDdosFlood = false;
+			generatedPostMortem = generatePostMortem(targetDrill);
+			showPostMortemModal = true;
 			toast.success(`🎉 Insiden TERSELESAIKAN! +${earnedXp} XP (SRE Incident Responder)`);
 			activeDrill = null;
 		} else {
@@ -2944,6 +2991,83 @@ REDIS_URL=redis://localhost:6379
 		</div>
 	{/if}
 
+	<!-- Incident Post-Mortem & RCA Modal -->
+	{#if showPostMortemModal && generatedPostMortem}
+		<div class="modal-backdrop" onclick={() => (showPostMortemModal = false)}>
+			<div class="modal-content postmortem-modal" onclick={(e) => e.stopPropagation()}>
+				<div class="modal-header">
+					<div class="ai-badge">📄 SRE INCIDENT POST-MORTEM (RCA)</div>
+					<h2>{generatedPostMortem.title} — Root Cause Analysis</h2>
+					<p>Dokumen tinjauan retrospektif insiden produksi standar Staff SRE.</p>
+				</div>
+
+				<div class="modal-body postmortem-body">
+					<!-- Executive Meta Grid -->
+					<div class="pm-meta-grid">
+						<div class="pm-meta-card">
+							<span class="lbl mono">SEVERITY LEVEL</span>
+							<strong class="val text-red mono">{generatedPostMortem.severity}</strong>
+						</div>
+						<div class="pm-meta-card">
+							<span class="lbl mono">MTTR (RESOLUTION TIME)</span>
+							<strong class="val text-blue mono">{generatedPostMortem.mttrMinutes} Menit</strong>
+						</div>
+						<div class="pm-meta-card">
+							<span class="lbl mono">ESTIMATED REVENUE IMPACT</span>
+							<strong class="val text-amber mono">{generatedPostMortem.revenueLossEst}</strong>
+						</div>
+					</div>
+
+					<!-- Root Cause -->
+					<div class="pm-section">
+						<h4 class="pm-sec-title">🔍 Root Cause (Penyebab Utama)</h4>
+						<p class="pm-sec-text">{generatedPostMortem.rootCause}</p>
+					</div>
+
+					<!-- Timeline -->
+					<div class="pm-section">
+						<h4 class="pm-sec-title">⏱️ Incident Timeline</h4>
+						<div class="pm-timeline">
+							{#each generatedPostMortem.timeline as item}
+								<div class="pm-timeline-row">
+									<span class="pm-t-time mono">{item.time}</span>
+									<span class="pm-t-event">{item.event}</span>
+								</div>
+							{/each}
+						</div>
+					</div>
+
+					<!-- Action Items -->
+					<div class="pm-section">
+						<h4 class="pm-sec-title">🛡️ Action Items (Pencegahan Permanen)</h4>
+						<ul class="pm-action-list">
+							{#each generatedPostMortem.actionItems as action}
+								<li><span class="check-box">☑</span> {action}</li>
+							{/each}
+						</ul>
+					</div>
+				</div>
+
+				<div class="modal-footer">
+					<button
+						type="button"
+						class="btn-copy-pm"
+						onclick={() => {
+							const text = `# Post-Mortem: ${generatedPostMortem?.title}\n\n**Severity:** ${generatedPostMortem?.severity}\n**MTTR:** ${generatedPostMortem?.mttrMinutes}m\n**Impact:** ${generatedPostMortem?.revenueLossEst}\n\n## Root Cause\n${generatedPostMortem?.rootCause}\n\n## Timeline\n${generatedPostMortem?.timeline.map((t) => `- **${t.time}**: ${t.event}`).join('\n')}\n\n## Action Items\n${generatedPostMortem?.actionItems.map((a) => `- [x] ${a}`).join('\n')}`;
+							navigator.clipboard.writeText(text);
+							toast.success('Laporan Post-Mortem disalin ke clipboard format Markdown!');
+						}}
+					>
+						📋 Salin Markdown RCA
+					</button>
+					<button type="button" class="btn-cancel" onclick={() => (showPostMortemModal = false)}>
+						Tutup
+					</button>
+				</div>
+			</div>
+		</div>
+	{/if}
+
 	<!-- AI Principal Architect Defense Modal -->
 	{#if showDefenseModal}
 		<div class="modal-backdrop" onclick={() => (showDefenseModal = false)}>
@@ -4389,11 +4513,122 @@ REDIS_URL=redis://localhost:6379
 	.modal-content.code-modal,
 	.modal-content.cost-modal,
 	.modal-content.drills-modal,
-	.modal-content.defense-modal {
+	.modal-content.defense-modal,
+	.modal-content.postmortem-modal {
 		width: 760px;
 		max-height: 85vh;
 		display: flex;
 		flex-direction: column;
+	}
+
+	.pm-meta-grid {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 0.75rem;
+		margin-bottom: 1.25rem;
+	}
+
+	.pm-meta-card {
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 0.75rem 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.pm-meta-card .lbl {
+		font-size: 0.68rem;
+		color: #555;
+		letter-spacing: 0.05em;
+	}
+
+	.pm-meta-card .val {
+		font-size: 0.95rem;
+		font-weight: 800;
+	}
+
+	.pm-section {
+		margin-bottom: 1.25rem;
+	}
+
+	.pm-sec-title {
+		font-size: 0.95rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		margin: 0 0 0.5rem 0;
+	}
+
+	.pm-sec-text {
+		font-size: 0.88rem;
+		color: #333;
+		line-height: 1.5;
+		margin: 0;
+	}
+
+	.pm-timeline {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		background: #fdfdfd;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 0.75rem 1rem;
+	}
+
+	.pm-timeline-row {
+		display: flex;
+		align-items: baseline;
+		gap: 1rem;
+		font-size: 0.85rem;
+	}
+
+	.pm-t-time {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		min-width: 75px;
+	}
+
+	.pm-t-event {
+		color: #333;
+	}
+
+	.pm-action-list {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		font-size: 0.85rem;
+		color: #333;
+	}
+
+	.pm-action-list li {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.check-box {
+		color: #2d7a4f;
+		font-weight: bold;
+	}
+
+	.btn-copy-pm {
+		background: #1e3a5f;
+		color: #fff;
+		border: none;
+		border-radius: 6px;
+		padding: 0.5rem 1rem;
+		font-weight: 700;
+		font-size: 0.85rem;
+		cursor: pointer;
+	}
+	.btn-copy-pm:hover {
+		background: #142840;
 	}
 
 	.sec-header {

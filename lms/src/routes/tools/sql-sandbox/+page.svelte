@@ -243,6 +243,65 @@ LIMIT 100;`;
 				<pre class="code-box"><code>{result.optimizedQuery}</code></pre>
 			</div>
 
+			<!-- Visual Query Plan Tree -->
+			<div class="explain-tree-block">
+				<div class="block-top">
+					<h3 class="card-subtitle">🌳 Visual Query Execution Plan (EXPLAIN Tree)</h3>
+					<span class="tree-badge mono">B-Tree vs Table Scan Comparison</span>
+				</div>
+
+				<div class="plan-tree-container">
+					<div class="plan-branch-col">
+						<div class="plan-col-head fail-head">❌ BEFORE (Tanpa Index / Unoptimized)</div>
+						<div class="plan-node bad-node">
+							<div class="node-badge mono">LIMIT & SORT</div>
+							<div class="node-title">Top-N Sort</div>
+							<div class="node-meta">Sort Method: QuickSort in Memory</div>
+						</div>
+						<div class="plan-wire-vert">↓</div>
+						<div class="plan-node bad-node">
+							<div class="node-badge mono">HASH JOIN</div>
+							<div class="node-title">Hash Join (users.id = orders.user_id)</div>
+							<div class="node-meta">Cost: 3,450.00 · Rows: 50,000</div>
+						</div>
+						<div class="plan-wire-vert">↓</div>
+						<div class="plan-node danger-node">
+							<div class="node-badge mono">SEQ SCAN (O(N))</div>
+							<div class="node-title">Seq Scan on `orders` & `users`</div>
+							<div class="node-meta">Cost: 0.00..3,420.00 · Disk Spill Risk</div>
+							<span class="node-danger-alert">⚠️ Membaca seluruh block tabel dari disk storage</span>
+						</div>
+					</div>
+
+					<div class="plan-arrow-center">
+						<div class="gain-circle mono">98.5%<br><small>FASTER</small></div>
+						<span class="arrow-sym">➔</span>
+					</div>
+
+					<div class="plan-branch-col">
+						<div class="plan-col-head pass-head">✨ AFTER (Dengan Composite B-Tree Index)</div>
+						<div class="plan-node good-node">
+							<div class="node-badge mono">LIMIT & SORT</div>
+							<div class="node-title">Zero-Cost Order Preserved</div>
+							<div class="node-meta">Pemanfaatan urutan B-tree tanpa memory sort</div>
+						</div>
+						<div class="plan-wire-vert">↓</div>
+						<div class="plan-node good-node">
+							<div class="node-badge mono">NESTED LOOP</div>
+							<div class="node-title">Nested Loop Join (Index Driven)</div>
+							<div class="node-meta">Cost: 12.40 · Rows: 15</div>
+						</div>
+						<div class="plan-wire-vert">↓</div>
+						<div class="plan-node success-node">
+							<div class="node-badge mono">INDEX SCAN (O(log N))</div>
+							<div class="node-title">Index Scan using `idx_orders_created`</div>
+							<div class="node-meta">Cost: 0.05..8.20 · Direct Pointer Lookup</div>
+							<span class="node-success-alert">✓ Hanya membaca 15 index leaf pages dari buffer pool</span>
+						</div>
+					</div>
+				</div>
+			</div>
+
 			<!-- Explain Summary -->
 			<div class="explain-block">
 				<h3 class="card-subtitle">🔍 Analisis Arsitektur & Rencana Eksekusi</h3>
@@ -569,5 +628,147 @@ LIMIT 100;`;
 		color: #4a5568;
 		line-height: 1.5;
 		margin: 0;
+	}
+
+	/* Visual Query Plan Tree Styles */
+	.explain-tree-block {
+		margin-bottom: 1.5rem;
+		background: #fff;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 1.25rem;
+	}
+
+	.tree-badge {
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		background: #f8f6f1;
+		padding: 0.2rem 0.5rem;
+		border-radius: 4px;
+		border: 1px solid #ded8cc;
+	}
+
+	.plan-tree-container {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-top: 1rem;
+	}
+
+	.plan-branch-col {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		background: #fdfdfd;
+		border: 1px solid #e2e8f0;
+		border-radius: 6px;
+		padding: 1rem;
+	}
+
+	.plan-col-head {
+		font-size: 0.78rem;
+		font-weight: 800;
+		padding-bottom: 0.5rem;
+		border-bottom: 1px solid #e2e8f0;
+		margin-bottom: 0.25rem;
+	}
+	.fail-head { color: #a63d40; }
+	.pass-head { color: #2d7a4f; }
+
+	.plan-node {
+		background: #fff;
+		border: 1px solid #ded8cc;
+		border-radius: 6px;
+		padding: 0.6rem 0.8rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+	}
+
+	.bad-node { border-left: 3px solid #b8860b; }
+	.danger-node { border-left: 3px solid #a63d40; background: #fff8f8; }
+	.good-node { border-left: 3px solid #1e3a5f; }
+	.success-node { border-left: 3px solid #2d7a4f; background: #f6fcf8; }
+
+	.node-badge {
+		font-size: 0.65rem;
+		font-weight: 800;
+		color: #555;
+	}
+
+	.node-title {
+		font-size: 0.82rem;
+		font-weight: 700;
+		color: #1e3a5f;
+	}
+
+	.node-meta {
+		font-size: 0.72rem;
+		color: #666;
+	}
+
+	.node-danger-alert {
+		font-size: 0.7rem;
+		font-weight: 600;
+		color: #a63d40;
+		margin-top: 0.2rem;
+	}
+
+	.node-success-alert {
+		font-size: 0.7rem;
+		font-weight: 600;
+		color: #2d7a4f;
+		margin-top: 0.2rem;
+	}
+
+	.plan-wire-vert {
+		text-align: center;
+		color: #888;
+		font-weight: bold;
+		font-size: 0.9rem;
+		line-height: 1;
+	}
+
+	.plan-arrow-center {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.5rem;
+		flex-shrink: 0;
+	}
+
+	.gain-circle {
+		width: 60px;
+		height: 60px;
+		border-radius: 50%;
+		background: #2d7a4f;
+		color: #fff;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		font-size: 0.8rem;
+		font-weight: 800;
+		line-height: 1.1;
+		text-align: center;
+	}
+	.gain-circle small { font-size: 0.55rem; font-weight: 600; }
+
+	.arrow-sym {
+		font-size: 1.5rem;
+		color: #1e3a5f;
+		font-weight: bold;
+	}
+
+	@media (max-width: 768px) {
+		.plan-tree-container {
+			flex-direction: column;
+		}
+		.arrow-sym {
+			transform: rotate(90deg);
+		}
 	}
 </style>

@@ -85,6 +85,24 @@
 					completed: false,
 				},
 				{
+					id: 'm_sys_sql',
+					title: 'Lab: SQL Query Plan & Index Advisor (EXPLAIN Tree)',
+					type: 'SIMULATOR',
+					toolUrl: '/tools/sql-sandbox',
+					description: 'Analisis cost EXPLAIN execution tree, eliminasi Seq Scan O(N), dan rancang composite index.',
+					xp: 150,
+					completed: false,
+				},
+				{
+					id: 'm_sys_paperdraw',
+					title: 'Paperdraw: The Hug of Death 50K RPS Survival',
+					type: 'SIMULATOR',
+					toolUrl: '/whiteboard?mode=challenge&challenge=hug-of-death',
+					description: 'Selesaikan tantangan arsitektur mitigasi 50k RPS traffic spike dengan Redis & Edge CDN.',
+					xp: 250,
+					completed: false,
+				},
+				{
 					id: 'm_sys_6',
 					title: 'Capstone: E-Commerce Flash Sale Architecture Defense',
 					type: 'CAPSTONE',
@@ -204,6 +222,24 @@
 					type: 'SIMULATOR',
 					toolUrl: '/tools/chaos-lab',
 					description: 'Simulasikan network blackhole, cascading timeout, dan uji circuit breaker resilience.',
+					xp: 250,
+					completed: false,
+				},
+				{
+					id: 'm_sre_6',
+					title: 'Lab: In-Browser Load Bench & Concurrency Stress Test',
+					type: 'SIMULATOR',
+					toolUrl: '/tools/load-bench',
+					description: 'Uji throughput RPS, p50/p90/p99 latency distribution, dan ekspor runnable script k6.',
+					xp: 200,
+					completed: false,
+				},
+				{
+					id: 'm_sre_7',
+					title: 'Paperdraw: Layer 7 Botnet Flood Defense',
+					type: 'SIMULATOR',
+					toolUrl: '/whiteboard?mode=challenge&challenge=botnet-flood',
+					description: 'Tangkis 120.000 req/sec botnet flood menggunakan WAF perimeter di whiteboard.',
 					xp: 250,
 					completed: false,
 				},
@@ -467,6 +503,26 @@
 					</div>
 				</div>
 			{/each}
+		</div>
+
+		<!-- Cryptographic Proof of Work & Technical Dossier Banner -->
+		<div class="pow-dossier-banner">
+			<div class="pow-banner-icon">📜</div>
+			<div class="pow-banner-content">
+				<div class="pow-tag mono">RECRUITER-VERIFIABLE PROOF OF WORK</div>
+				<h3 class="pow-title">Technical Engineering Dossier & ATS Resume</h3>
+				<p class="pow-desc">
+					Setiap milestone track, oral defense exam, dan lab yang Anda selesaikan otomatis tercatat dalam dokumen <strong>Technical Dossier</strong> dengan tanda tangan kriptografi SHA-256 yang dapat diverifikasi publik oleh recruiter.
+				</p>
+			</div>
+			<div class="pow-banner-actions">
+				<a href="/portfolio" class="btn-dossier-primary">
+					📋 Buka Direktori & Dossier Profil
+				</a>
+				<a href="/verify/pow" class="btn-dossier-secondary">
+					🔍 Halaman Verifikasi PoW
+				</a>
+			</div>
 		</div>
 	</div>
 </div>
@@ -823,4 +879,89 @@
 	}
 
 	.mono { font-family: monospace; }
+
+	/* Proof of Work & Technical Dossier Banner */
+	.pow-dossier-banner {
+		margin-top: 3rem;
+		background: #fff;
+		border: 1px solid #ded8cc;
+		border-left: 5px solid #1e3a5f;
+		border-radius: 8px;
+		padding: 1.5rem;
+		display: flex;
+		align-items: center;
+		gap: 1.5rem;
+	}
+
+	.pow-banner-icon {
+		font-size: 2.5rem;
+		line-height: 1;
+		flex-shrink: 0;
+	}
+
+	.pow-banner-content {
+		flex: 1;
+	}
+
+	.pow-tag {
+		font-size: 0.68rem;
+		font-weight: 800;
+		color: #1e3a5f;
+		letter-spacing: 0.05em;
+		margin-bottom: 0.25rem;
+	}
+
+	.pow-title {
+		font-size: 1.15rem;
+		font-weight: 800;
+		color: #1e3a5f;
+		margin: 0 0 0.4rem 0;
+	}
+
+	.pow-desc {
+		font-size: 0.85rem;
+		color: #4a5568;
+		line-height: 1.5;
+		margin: 0;
+	}
+
+	.pow-banner-actions {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		flex-shrink: 0;
+	}
+
+	.btn-dossier-primary {
+		font-size: 0.82rem;
+		font-weight: 700;
+		color: #ffffff;
+		background: #1e3a5f;
+		padding: 0.55rem 1rem;
+		border-radius: 4px;
+		text-decoration: none;
+		text-align: center;
+	}
+
+	.btn-dossier-secondary {
+		font-size: 0.82rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		padding: 0.55rem 1rem;
+		border-radius: 4px;
+		text-decoration: none;
+		text-align: center;
+	}
+
+	@media (max-width: 768px) {
+		.pow-dossier-banner {
+			flex-direction: column;
+			align-items: flex-start;
+		}
+		.pow-banner-actions {
+			width: 100%;
+		}
+	}
 </style>
