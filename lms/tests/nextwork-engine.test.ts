@@ -895,4 +895,66 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(hashHex.startsWith('0x')).toBe(true);
 		expect(hashHex.length).toBe(66); // '0x' + 64 hex characters
 	});
+
+	it('validates Raft quorum consensus rules and term increments', () => {
+		const totalNodes = 5;
+		const quorum = Math.floor(totalNodes / 2) + 1;
+		expect(quorum).toBe(3);
+
+		const votesWon = 3;
+		const isLeaderElected = votesWon >= quorum;
+		expect(isLeaderElected).toBe(true);
+
+		const votesSplit = 2;
+		expect(votesSplit >= quorum).toBe(false);
+	});
+
+	it('validates ANSI SQL isolation level anomaly matrix prevention', () => {
+		const permitsDirtyRead = (level: string) => level === 'READ_UNCOMMITTED';
+		const permitsNonRepeatableRead = (level: string) =>
+			level === 'READ_UNCOMMITTED' || level === 'READ_COMMITTED';
+		const permitsPhantomRead = (level: string) => level !== 'SERIALIZABLE';
+		const permitsWriteSkew = (level: string) => level !== 'SERIALIZABLE';
+
+		expect(permitsDirtyRead('READ_COMMITTED')).toBe(false);
+		expect(permitsDirtyRead('READ_UNCOMMITTED')).toBe(true);
+
+		expect(permitsNonRepeatableRead('REPEATABLE_READ')).toBe(false);
+		expect(permitsNonRepeatableRead('READ_COMMITTED')).toBe(true);
+
+		expect(permitsPhantomRead('REPEATABLE_READ')).toBe(true);
+		expect(permitsPhantomRead('SERIALIZABLE')).toBe(false);
+
+		expect(permitsWriteSkew('SERIALIZABLE')).toBe(false);
+		expect(permitsWriteSkew('REPEATABLE_READ')).toBe(true);
+	});
+
+	it('simulates Saga compensating transaction rollback in reverse sequence', () => {
+		const executedSteps = ['order_created', 'payment_charged', 'inventory_failed'];
+		const compensationLog: string[] = [];
+
+		if (executedSteps[executedSteps.length - 1] === 'inventory_failed') {
+			// Rollback successful preceding steps in reverse order
+			const completedSteps = executedSteps.slice(0, -1);
+			for (let i = completedSteps.length - 1; i >= 0; i--) {
+				if (completedSteps[i] === 'payment_charged') compensationLog.push('payment_refunded');
+				if (completedSteps[i] === 'order_created') compensationLog.push('order_cancelled');
+			}
+		}
+
+		expect(compensationLog).toEqual(['payment_refunded', 'order_cancelled']);
+	});
+
+	it('calculates Chaos Engineering resilience health score and degradation', () => {
+		const computeResilience = (faults: number, errorRate: number) => {
+			return Math.max(10, Math.round(100 - (faults * 22) - (errorRate * 0.8)));
+		};
+
+		const healthyScore = computeResilience(0, 0.1);
+		expect(healthyScore).toBe(100);
+
+		const degradedScore = computeResilience(2, 25.5);
+		expect(degradedScore).toBe(36);
+		expect(degradedScore).toBeLessThan(50);
+	});
 });
