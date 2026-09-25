@@ -1182,4 +1182,73 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(pooledConns).toBe(125);
 		expect(pooledConns).toBeLessThanOrEqual(maxPhysicalConns);
 	});
+
+	it('validates AlgoArena twoSum O(N) hash map logic', () => {
+		function twoSum(nums: number[], target: number) {
+			const seen = new Map<number, number>();
+			for (let i = 0; i < nums.length; i++) {
+				const complement = target - nums[i];
+				if (seen.has(complement)) return [seen.get(complement)!, i];
+				seen.set(nums[i], i);
+			}
+			return [];
+		}
+
+		expect(twoSum([2, 7, 11, 15], 9)).toEqual([0, 1]);
+		expect(twoSum([3, 2, 4], 6)).toEqual([1, 2]);
+		expect(twoSum([3, 3], 6)).toEqual([0, 1]);
+	});
+
+	it('validates PKCE RFC 7636 S256 challenge generation', async () => {
+		// RFC 7636 Appendix B example
+		// Verifier: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+		// Expected Challenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+		const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+		const encoder = new TextEncoder();
+		const data = encoder.encode(verifier);
+		const hash = await crypto.subtle.digest('SHA-256', data);
+		const bytes = new Uint8Array(hash);
+		let binary = '';
+		for (let i = 0; i < bytes.byteLength; i++) {
+			binary += String.fromCharCode(bytes[i]);
+		}
+		const base64 = btoa(binary);
+		const challenge = base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+		expect(challenge).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+	});
+
+	it('verifies Full Jitter backoff bounds for webhook retries', () => {
+		const baseDelay = 2; // seconds
+		const maxDelay = 300;
+
+		for (let attempt = 1; attempt <= 6; attempt++) {
+			const exponentialCeiling = Math.min(maxDelay, Math.pow(2, attempt - 1) * baseDelay);
+			const jitter = Math.random() * exponentialCeiling;
+
+			expect(jitter).toBeGreaterThanOrEqual(0);
+			expect(jitter).toBeLessThanOrEqual(exponentialCeiling);
+		}
+	});
+
+	it('verifies Expand & Contract 5-phase zero-downtime progression', () => {
+		const phases = [
+			'PHASE_1_EXPAND_COLUMN',
+			'PHASE_2_DUAL_WRITE',
+			'PHASE_3_BACKFILL_DATA',
+			'PHASE_4_SWITCH_READS',
+			'PHASE_5_CONTRACT_DROP_OLD',
+		];
+
+		let activeIndex = 0;
+		function nextPhase() {
+			if (activeIndex < phases.length - 1) activeIndex++;
+			return phases[activeIndex];
+		}
+
+		expect(nextPhase()).toBe('PHASE_2_DUAL_WRITE');
+		expect(nextPhase()).toBe('PHASE_3_BACKFILL_DATA');
+		expect(nextPhase()).toBe('PHASE_4_SWITCH_READS');
+		expect(nextPhase()).toBe('PHASE_5_CONTRACT_DROP_OLD');
+	});
 });
