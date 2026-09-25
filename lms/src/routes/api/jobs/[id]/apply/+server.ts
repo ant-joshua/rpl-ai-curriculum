@@ -68,7 +68,7 @@ export async function POST({ params, request, locals, platform }: { params: { id
 
 			// Get defense score if any
 			const defenseEval: any = await db
-				.prepare('SELECT score FROM project_evaluations WHERE user_id = ? ORDER BY score DESC LIMIT 1')
+				.prepare('SELECT score FROM project_architecture_defenses WHERE user_id = ? ORDER BY score DESC LIMIT 1')
 				.bind(candidateId)
 				.first();
 
@@ -84,13 +84,14 @@ export async function POST({ params, request, locals, platform }: { params: { id
 			if (candidatePow?.id) {
 				validPowId = candidatePow.id;
 			}
-
-			const defenseEval: any = await db
-				.prepare('SELECT score FROM project_evaluations WHERE user_id = ? ORDER BY score DESC LIMIT 1')
-				.bind(candidateId)
-				.first();
-			if (defenseEval?.score) {
-				defenseScore = Number(defenseEval.score);
+			if (defenseScore === 0) {
+				const defenseRecord: any = await db
+					.prepare('SELECT score FROM project_architecture_defenses WHERE user_id = ? ORDER BY score DESC LIMIT 1')
+					.bind(candidateId)
+					.first();
+				if (defenseRecord?.score) {
+					defenseScore = Number(defenseRecord.score);
+				}
 			}
 		}
 
