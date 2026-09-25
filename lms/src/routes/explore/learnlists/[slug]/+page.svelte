@@ -127,19 +127,19 @@
 		const writeReqMillions = (totalMonthlyReqs * ((100 - calcReadPct) / 100)) / 1_000_000;
 		const estBandwidthGb = (totalMonthlyReqs * 2.5) / (1024 * 1024);
 
-		// Cloudflare Edge Stack
-		const cfWorkers = 5 + Math.max(0, (totalReqMillions - 10) * 0.5);
-		const cfD1 = writeReqMillions * 0.75;
-		const cfR2 = calcStorageGb * 0.015;
+		// Cloudflare Edge Stack (with 70% Edge Cache Hit Ratio)
+		const cfWorkers = 5 + Math.max(0, (totalReqMillions - 10) * 0.35);
+		const cfD1 = writeReqMillions * 0.50; // D1 micro-cached reads
+		const cfR2 = calcStorageGb * 0.015; // zero egress fee
 		const cfAi = calcAiQueriesPerDay * 30 * 0.0002;
 		const cfTotal = Math.round(cfWorkers + cfD1 + cfR2 + cfAi);
 
-		// AWS Traditional Multi-AZ Stack
-		const awsAlb = 42;
-		const ecsTasks = Math.max(2, Math.ceil(calcRps / 400));
+		// AWS Traditional Multi-AZ Stack (40 RPS sustained per container task)
+		const awsAlb = 58;
+		const ecsTasks = Math.max(2, Math.ceil(calcRps / 40));
 		const awsEcs = ecsTasks * 38;
-		const awsRds = 160 + writeReqMillions * 0.2;
-		const awsEgress = estBandwidthGb * 0.09;
+		const awsRds = 220 + writeReqMillions * 0.25;
+		const awsEgress = estBandwidthGb * 0.09; // AWS $0.09/GB egress fee
 		const awsAi = calcAiQueriesPerDay * 30 * 0.002;
 		const awsTotal = Math.round(awsAlb + awsEcs + awsRds + awsEgress + awsAi);
 
@@ -209,6 +209,47 @@
 	// --- ATS Resume Exporter State ---
 	let resumeFormat = $state<'plain' | 'markdown' | 'latex'>('plain');
 	let copiedResume = $state(false);
+
+	// --- Track Syllabus & Reimbursement Proposal Modal State ---
+	let showReimbursementModal = $state(false);
+	let copiedReimbursementProposal = $state(false);
+
+	function copyReimbursementProposalMarkdown() {
+		const partsSummary = (learnlist.parts || [])
+			.map(
+				(p: any, idx: number) =>
+					`**Part ${idx + 1}: ${p.title}** (${p.durationHrs} Jam)\n` +
+					(p.projects || []).map((pr: any) => `  - Milestone: ${pr.title} (\`${pr.slug}\`) - ${pr.skills?.join(', ') || 'Systems'}`).join('\n')
+			)
+			.join('\n\n');
+
+		const md = `### 📑 Curriculum Syllabus & Professional Training Reimbursement Proposal
+**Document Ref:** NW-REIMB-${(learnlist.slug || 'track').toUpperCase()}-2026
+**Curriculum Track:** ${learnlist.title}
+**Difficulty / Scope:** ${learnlist.level || 'Intermediate / Advanced'} Systems Architecture
+**Total Estimated Learning Time:** ${learnlist.estimatedHours || 40} Jam (${(learnlist.parts || []).length} Parts, ${learnlist.totalProjects || 4} Production Milestones)
+**Verification Method:** Cryptographic Proof of Work + AI Architecture Defense (Threshold: >= 75/100)
+
+#### 🎯 Executive Objective & Business Value
+This specialization curriculum directly equips engineering personnel with practical competence in edge systems design, V8 isolates concurrency, transactional data pipelines, and production co-pilot development. The course incorporates hands-on milestone verification rather than passive video lectures.
+
+#### 📚 Detailed Modular Curriculum Syllabus
+${partsSummary}
+
+#### 🛡️ Rigorous Technical Verification Standard
+- **Code Artifacts Verification:** Students commit real repositories evaluated on cryptographic integrity.
+- **Oral Architecture Defense:** Real-time AI Principal Architect evaluation covering failure modes, latency budgets, and trade-off matrices.
+- **Accreditation:** Specialization Certificate and OpenGraph Badge published to public registry.
+
+---
+**Applicant Sign-off:** ___________________________   **Date:** 2026-09-25
+**Manager Approval:**  ___________________________   **Status:** [ APPROVED / PENDING ]
+*Generated via NextWork LMS Accreditation Portal*`;
+
+		navigator.clipboard.writeText(md);
+		copiedReimbursementProposal = true;
+		setTimeout(() => (copiedReimbursementProposal = false), 2500);
+	}
 
 	onMount(async () => {
 		if (learnlist?.slug) {
@@ -687,6 +728,10 @@
 
 					<button class="btn-action-secondary" onclick={handleCopyLink}>
 						<span>{copiedLink ? '✓ Copied!' : '🔗 Share Link'}</span>
+					</button>
+
+					<button class="btn-action-secondary btn-reimbursement" onclick={() => (showReimbursementModal = true)} title="Buka Dokumen Resmi Silabus & Proposal Reimbursement Pelatihan Kantor">
+						<span>📑 Silabus & Reimbursement</span>
 					</button>
 				</div>
 			</div>
@@ -1627,6 +1672,133 @@
 			</div>
 		{/if}
 	</div>
+
+	<!-- Modal Silabus & Reimbursement Proposal -->
+	{#if showReimbursementModal}
+		<div class="modal-backdrop" onclick={() => (showReimbursementModal = false)}>
+			<div class="reimb-modal-card" onclick={(e) => e.stopPropagation()}>
+				<!-- Header Actions (Print / Copy / Close) -->
+				<div class="reimb-toolbar no-print">
+					<div class="rt-left">
+						<span class="rt-badge">ACADEMIC & CORPORATE SPECIFICATION</span>
+						<span class="rt-ref">REF: NW-REIMB-{(learnlist.slug || 'TRACK').toUpperCase()}-2026</span>
+					</div>
+					<div class="rt-right">
+						<button type="button" class="btn-rt print" onclick={() => window.print()} title="Cetak atau Simpan sebagai PDF">
+							🖨️ Cetak / Simpan PDF
+						</button>
+						<button type="button" class="btn-rt copy" onclick={copyReimbursementProposalMarkdown} title="Salin Proposal Format Markdown untuk Notion / Slack / Email">
+							{copiedReimbursementProposal ? '✓ Disalin!' : '📋 Salin Markdown'}
+						</button>
+						<button type="button" class="btn-rt close" onclick={() => (showReimbursementModal = false)}>
+							✕ Tutup
+						</button>
+					</div>
+				</div>
+
+				<!-- Printable Document Body -->
+				<div class="reimb-document-body" id="reimbursement-document">
+					<div class="doc-header">
+						<div class="doc-brand">
+							<span class="doc-logo">🏛️ NEXTWORK ENGINEERING REGISTRY</span>
+							<span class="doc-meta-right">DOCUMENT NO: NW-PROP-2026-{(learnlist.slug || 'DEF').toUpperCase()}</span>
+						</div>
+						<h1 class="doc-title">{learnlist.title}</h1>
+						<p class="doc-subtitle">Syllabus Spesifikasi Teknis & Pengajuan Anggaran Pelatihan Profesional (Reimbursement / Akreditasi)</p>
+						
+						<div class="doc-meta-table">
+							<div class="dmt-col">
+								<span class="dmt-label">TOTAL ESTIMASI WAKTU</span>
+								<span class="dmt-val">{learnlist.estimatedHours || 40} Jam Belajar Efektif</span>
+							</div>
+							<div class="dmt-col">
+								<span class="dmt-label">JUMLAH PART / MODUL</span>
+								<span class="dmt-val">{(learnlist.parts || []).length} Bagian ({learnlist.totalProjects || 4} Milestones)</span>
+							</div>
+							<div class="dmt-col">
+								<span class="dmt-label">LEVEL KOMPETENSI</span>
+								<span class="dmt-val">{learnlist.level || 'Intermediate / Advanced'}</span>
+							</div>
+							<div class="dmt-col">
+								<span class="dmt-label">SYARAT AKREDITASI</span>
+								<span class="dmt-val">Oral Defense AI ≥ 75/100</span>
+							</div>
+						</div>
+					</div>
+
+					<!-- Section 1: Executive Purpose -->
+					<div class="doc-section">
+						<h3 class="sec-heading">1. Ringkasan Eksekutif & Justifikasi Bisnis</h3>
+						<p class="sec-text">
+							Kurikulum ini dirancang khusus untuk meningkatkan kapabilitas rekayasa perangkat lunak tim engineering dalam membangun sistem terdistribusi, edge compute, dan model AI production-ready. Pelatihan ini berbasis <em>Proof of Work (PoW)</em> aktif dan menuntut implementasi nyata pada infrastruktur edge, bukan pembelajaran pasif.
+						</p>
+					</div>
+
+					<!-- Section 2: Detailed Modular Syllabus -->
+					<div class="doc-section">
+						<h3 class="sec-heading">2. Rincian Silabus & Deliverables Proyek</h3>
+						<div class="syllabus-parts-grid">
+							{#each (learnlist.parts || []) as part, pIdx}
+								<div class="syllabus-part-card">
+									<div class="spc-header">
+										<span class="spc-idx">PART 0{pIdx + 1}</span>
+										<span class="spc-hours">{part.durationHrs} Jam</span>
+									</div>
+									<h4 class="spc-title">{part.title}</h4>
+									<p class="spc-desc">{part.description}</p>
+									{#if part.projects && part.projects.length > 0}
+										<div class="spc-projects">
+											<span class="spc-proj-lbl">Milestone Proyek:</span>
+											{#each part.projects as proj}
+												<div class="spc-proj-item">
+													<span class="proj-bullet">▪</span>
+													<strong>{proj.title}</strong>
+													{#if proj.skills && proj.skills.length > 0}
+														<span class="proj-skills">({proj.skills.slice(0, 3).join(', ')})</span>
+													{/if}
+												</div>
+											{/each}
+										</div>
+									{/if}
+								</div>
+							{/each}
+						</div>
+					</div>
+
+					<!-- Section 3: Evaluation Criteria -->
+					<div class="doc-section">
+						<h3 class="sec-heading">3. Standar Evaluasi & Integritas Bukti</h3>
+						<ul class="criteria-list">
+							<li><strong>Kriptografis Terverifikasi:</strong> Setiap submission proyek di-audit dan di-hash SHA-256 untuk menjamin keaslian pengerjaan.</li>
+							<li><strong>Oral Architecture Defense:</strong> Siswa diuji secara interaktif mengenai trade-off arsitektur, p95 latency budget, dan penanganan failure modes (ambang batas kelulusan: 75/100).</li>
+							<li><strong>Kredensial Resmi:</strong> Sertifikat spesialisasi dan verifikasi badge dapat diverifikasi publik oleh recruiter atau atasan perusahaan.</li>
+						</ul>
+					</div>
+
+					<!-- Section 4: Sign-Off Block -->
+					<div class="doc-section signoff-section">
+						<h3 class="sec-heading">4. Kolom Persetujuan & Tanda Tangan Anggaran (Reimbursement Sign-off)</h3>
+						<div class="signoff-grid">
+							<div class="signoff-box">
+								<span class="so-lbl">PEMOHON / KARYAWAN</span>
+								<div class="so-line">Nama: __________________________________</div>
+								<div class="so-line">Jabatan: _________________________________</div>
+								<div class="so-line">Tanggal: ________________________________</div>
+								<div class="so-sig-space">Tanda Tangan:</div>
+							</div>
+							<div class="signoff-box">
+								<span class="so-lbl">ATASAN / HEAD OF ENGINEERING / HR</span>
+								<div class="so-line">Status: [ &nbsp; ] DISETUJUI &nbsp;&nbsp; [ &nbsp; ] DITOLAK</div>
+								<div class="so-line">Nama Approver: _________________________</div>
+								<div class="so-line">Tanggal: ________________________________</div>
+								<div class="so-sig-space">Tanda Tangan & Cap Perusahaan:</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	{/if}
 {/if}
 
 <style>
@@ -3831,5 +4003,365 @@
 		font-size: 0.75rem;
 		color: #f8f6f1;
 		font-family: monospace;
+	}
+
+	/* REIMBURSEMENT PROPOSAL MODAL */
+	.btn-reimbursement {
+		background: #f8f6f1;
+		border-color: #1e3a5f;
+		color: #1e3a5f;
+		font-weight: 700;
+	}
+
+	.btn-reimbursement:hover {
+		background: #1e3a5f;
+		color: #ffffff;
+	}
+
+	.reimb-modal-card {
+		background: #ffffff;
+		border: 2px solid #0f172a;
+		max-width: 860px;
+		width: 100%;
+		max-height: 90vh;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.reimb-toolbar {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: 0.75rem 1.25rem;
+		background: #f8f6f1;
+		border-bottom: 2px solid #0f172a;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.rt-left {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	.rt-badge {
+		font-family: monospace;
+		font-size: 0.625rem;
+		font-weight: 800;
+		background: #1e3a5f;
+		color: #ffffff;
+		padding: 0.2rem 0.5rem;
+	}
+
+	.rt-ref {
+		font-family: monospace;
+		font-size: 0.6875rem;
+		color: #64748b;
+	}
+
+	.rt-right {
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	.btn-rt {
+		font-size: 0.75rem;
+		font-weight: 700;
+		padding: 0.4rem 0.75rem;
+		border: 1px solid #0f172a;
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+
+	.btn-rt.print {
+		background: #2d7a4f;
+		color: #ffffff;
+	}
+
+	.btn-rt.copy {
+		background: #1e3a5f;
+		color: #ffffff;
+	}
+
+	.btn-rt.close {
+		background: #ffffff;
+		color: #0f172a;
+	}
+
+	.reimb-document-body {
+		padding: 2.25rem 2.5rem;
+		overflow-y: auto;
+		background: #ffffff;
+		color: #0f172a;
+		font-family: 'Source Serif 4', Georgia, serif;
+		line-height: 1.6;
+	}
+
+	.doc-header {
+		border-bottom: 2px solid #0f172a;
+		padding-bottom: 1.5rem;
+		margin-bottom: 1.75rem;
+	}
+
+	.doc-brand {
+		display: flex;
+		justify-content: space-between;
+		font-family: monospace;
+		font-size: 0.6875rem;
+		font-weight: 800;
+		color: #64748b;
+		margin-bottom: 1rem;
+		border-bottom: 1px dashed #ded8cc;
+		padding-bottom: 0.5rem;
+	}
+
+	.doc-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.75rem;
+		font-weight: 800;
+		color: #0f172a;
+		margin: 0 0 0.5rem 0;
+		line-height: 1.25;
+	}
+
+	.doc-subtitle {
+		font-size: 0.9375rem;
+		color: #475569;
+		margin: 0 0 1.25rem 0;
+		font-style: italic;
+	}
+
+	.doc-meta-table {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 0.75rem;
+		background: #f8f6f1;
+		border: 1px solid #0f172a;
+		padding: 0.85rem 1rem;
+	}
+
+	.dmt-col {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+	}
+
+	.dmt-label {
+		font-family: monospace;
+		font-size: 0.5625rem;
+		font-weight: 800;
+		color: #64748b;
+		letter-spacing: 0.05em;
+	}
+
+	.dmt-val {
+		font-family: monospace;
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: #0f172a;
+	}
+
+	.doc-section {
+		margin-bottom: 1.75rem;
+	}
+
+	.sec-heading {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.125rem;
+		font-weight: 700;
+		color: #1e3a5f;
+		border-bottom: 1px solid #cbd5e1;
+		padding-bottom: 0.35rem;
+		margin: 0 0 0.75rem 0;
+	}
+
+	.sec-text {
+		font-size: 0.875rem;
+		color: #334155;
+		margin: 0;
+	}
+
+	.syllabus-parts-grid {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 1rem;
+	}
+
+	.syllabus-part-card {
+		background: #fcfbf9;
+		border: 1px solid #cbd5e1;
+		padding: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+
+	.spc-header {
+		display: flex;
+		justify-content: space-between;
+		font-family: monospace;
+		font-size: 0.625rem;
+		font-weight: 800;
+		color: #1e3a5f;
+	}
+
+	.spc-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 0.9375rem;
+		font-weight: 700;
+		margin: 0;
+		color: #0f172a;
+	}
+
+	.spc-desc {
+		font-size: 0.75rem;
+		color: #475569;
+		margin: 0;
+		line-height: 1.4;
+	}
+
+	.spc-projects {
+		margin-top: 0.35rem;
+		border-top: 1px dashed #e2e8f0;
+		padding-top: 0.4rem;
+	}
+
+	.spc-proj-lbl {
+		font-family: monospace;
+		font-size: 0.5625rem;
+		font-weight: 700;
+		color: #64748b;
+		display: block;
+		margin-bottom: 0.2rem;
+	}
+
+	.spc-proj-item {
+		font-size: 0.75rem;
+		color: #1e293b;
+		line-height: 1.35;
+	}
+
+	.proj-bullet {
+		color: #2d7a4f;
+		font-size: 0.6875rem;
+		margin-right: 0.25rem;
+	}
+
+	.proj-skills {
+		font-family: monospace;
+		font-size: 0.625rem;
+		color: #64748b;
+	}
+
+	.criteria-list {
+		margin: 0;
+		padding-left: 1.25rem;
+		font-size: 0.8125rem;
+		color: #334155;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+
+	.signoff-section {
+		border-top: 2px solid #0f172a;
+		padding-top: 1.25rem;
+		margin-top: 2rem;
+	}
+
+	.signoff-grid {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 1.5rem;
+		margin-top: 1rem;
+	}
+
+	.signoff-box {
+		border: 1px solid #0f172a;
+		background: #f8f6f1;
+		padding: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		font-family: monospace;
+		font-size: 0.75rem;
+	}
+
+	.so-lbl {
+		font-weight: 800;
+		color: #1e3a5f;
+		border-bottom: 1px solid #cbd5e1;
+		padding-bottom: 0.25rem;
+		margin-bottom: 0.25rem;
+	}
+
+	.so-line {
+		color: #334155;
+	}
+
+	.so-sig-space {
+		margin-top: 1.5rem;
+		color: #64748b;
+		border-top: 1px dashed #cbd5e1;
+		padding-top: 0.25rem;
+	}
+
+	/* PRINT STYLES FOR REIMBURSEMENT PROPOSAL */
+	@media print {
+		:global(body) {
+			background: #ffffff !important;
+			color: #000000 !important;
+		}
+
+		.no-print,
+		.top-nav-bar,
+		.track-header,
+		.tabs-nav-bar,
+		.roadmap-layout,
+		.defense-container,
+		.resume-export-container,
+		.pow-container,
+		.radar-tab-container,
+		.adr-container,
+		:global(header),
+		:global(footer),
+		:global(nav) {
+			display: none !important;
+		}
+
+		.modal-backdrop {
+			position: static !important;
+			background: none !important;
+			padding: 0 !important;
+			inset: auto !important;
+		}
+
+		.reimb-modal-card {
+			max-width: 100% !important;
+			max-height: none !important;
+			border: none !important;
+			overflow: visible !important;
+		}
+
+		.reimb-document-body {
+			padding: 0 !important;
+			overflow: visible !important;
+		}
+
+		.doc-title {
+			font-size: 1.5rem !important;
+		}
+
+		.syllabus-parts-grid {
+			page-break-inside: avoid;
+		}
+
+		.signoff-section {
+			page-break-inside: avoid;
+		}
 	}
 </style>

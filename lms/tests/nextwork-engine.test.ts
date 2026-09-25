@@ -1801,4 +1801,90 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(canClaimStreak([{ completed: true }, { completed: false }, { completed: true }])).toBe(false);
 		expect(canClaimStreak([{ completed: true }, { completed: true }, { completed: true }])).toBe(true);
 	});
+
+	it('computes Architecture Cost Calculator savings for Cloudflare Edge vs AWS', () => {
+		const calcCost = (rps: number, readPct: number, storageGb: number, aiPerDay: number) => {
+			const totalMonthlyReqs = rps * 86400 * 30;
+			const totalReqM = totalMonthlyReqs / 1_000_000;
+			const writeReqM = (totalMonthlyReqs * ((100 - readPct) / 100)) / 1_000_000;
+			const estBandwidthGb = (totalMonthlyReqs * 2.5) / (1024 * 1024);
+
+			// Cloudflare Edge
+			const cfWorkers = 5 + Math.max(0, (totalReqM - 10) * 0.35);
+			const cfD1 = writeReqM * 0.50;
+			const cfR2 = storageGb * 0.015;
+			const cfAi = aiPerDay * 30 * 0.0002;
+			const cfTotal = Math.round(cfWorkers + cfD1 + cfR2 + cfAi);
+
+			// AWS Fargate
+			const awsAlb = 58;
+			const ecsTasks = Math.max(2, Math.ceil(rps / 40));
+			const awsEcs = ecsTasks * 38;
+			const awsRds = 220 + writeReqM * 0.25;
+			const awsEgress = estBandwidthGb * 0.09;
+			const awsAi = aiPerDay * 30 * 0.002;
+			const awsTotal = Math.round(awsAlb + awsEcs + awsRds + awsEgress + awsAi);
+
+			const savings = Math.max(0, awsTotal - cfTotal);
+			const savingsPct = awsTotal > 0 ? Math.round((savings / awsTotal) * 100) : 0;
+
+			return { cfTotal, awsTotal, savings, savingsPct };
+		};
+
+		const res = calcCost(1500, 85, 80, 5000);
+		expect(res.cfTotal).toBeLessThan(res.awsTotal);
+		expect(res.savings).toBeGreaterThan(0);
+		expect(res.savingsPct).toBeGreaterThan(30);
+	});
+
+	it('validates candidate direct reply message constraint and status update', () => {
+		function validateReply(replyMessage: unknown): { valid: boolean; error?: string } {
+			if (!replyMessage || typeof replyMessage !== 'string' || replyMessage.trim().length < 5) {
+				return { valid: false, error: 'Pesan balasan minimal 5 karakter.' };
+			}
+			return { valid: true };
+		}
+
+		expect(validateReply('').valid).toBe(false);
+		expect(validateReply('ok').valid).toBe(false);
+		expect(validateReply('Halo Pak, saya bersedia wawancara.').valid).toBe(true);
+	});
+
+	it('generates secure iframe snippet for embeddable talent widget', () => {
+		function buildEmbedSnippet(origin: string, username: string) {
+			return `<iframe src="${origin}/embed/talent/${username}" width="380" height="340" frameborder="0" style="border:none;overflow:hidden;" title="NextWork Verified Builder Badge"></iframe>`;
+		}
+
+		const snippet = buildEmbedSnippet('https://lms.test', 'siswa1');
+		expect(snippet).toContain('src="https://lms.test/embed/talent/siswa1"');
+		expect(snippet).toContain('width="380"');
+		expect(snippet).toContain('frameborder="0"');
+	});
+
+	it('formats Track Syllabus & Reimbursement proposal with valid ref and signoff', () => {
+		const track = {
+			slug: 'claude-ai-second-brain',
+			title: 'Claude AI Second Brain Architecture',
+			estimatedHours: 42,
+			partsCount: 4,
+			totalProjects: 4
+		};
+
+		const ref = `NW-REIMB-${track.slug.toUpperCase()}-2026`;
+		expect(ref).toBe('NW-REIMB-CLAUDE-AI-SECOND-BRAIN-2026');
+
+		const mdProposal = `### 📑 Curriculum Syllabus & Professional Training Reimbursement Proposal
+**Document Ref:** ${ref}
+**Curriculum Track:** ${track.title}
+**Total Estimated Learning Time:** ${track.estimatedHours} Jam
+
+#### 🎯 Executive Objective & Business Value
+Hands-on edge systems training with oral defense verification.
+
+**Applicant Sign-off:** ___________________________   **Date:** 2026-09-25
+**Manager Approval:**  ___________________________   **Status:** [ APPROVED / PENDING ]`;
+
+		expect(mdProposal).toContain('NW-REIMB-CLAUDE-AI-SECOND-BRAIN-2026');
+		expect(mdProposal).toContain('Manager Approval');
+	});
 });

@@ -300,6 +300,7 @@
 		$page.route.id?.startsWith('/my/') ||
 		$page.route.id === '/my' ||
 		$page.route.id?.startsWith('/ai-course/') ||
+		$page.route.id?.startsWith('/embed/') ||
 		false
 	);
 </script>

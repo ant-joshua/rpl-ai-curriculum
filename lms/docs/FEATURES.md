@@ -212,6 +212,10 @@
 | FE-1819 | Public Talent Feed JSON v1.1 & RSS 2.0 | ✅ | `api/explore/talent/feed.json`, `api/explore/talent/feed.xml` | Standard syndication feeds for automated ATS scrapers and recruiter RSS readers |
 | FE-1820 | Architecture Decision Record (ADR) Trade-Off Matrix | ✅ | `explore/learnlists/[slug]` | Interactive matrix with category filters, quantitative cold-start/p95/cost metrics, and markdown export |
 | FE-1821 | 1-Click Recruiter Markdown Technical Dossier Exporter | ✅ | `verify/pow/[docId]`, `portfolio/[username]` | Copy structured candidate briefing with SHA-256 hash, defense audit score, and evidence links |
+| FE-1822 | Interactive Architecture Cost & Scenario Calculator | ✅ | `explore/learnlists/[slug]` | Real-time RPS/Storage/AI cost comparison slider for Cloudflare Edge vs AWS Multi-Region with markdown export |
+| FE-1823 | Recruiter Direct Response & Candidate Inquiries Reply | ✅ | `api/my/inquiries/[id]/reply`, `my/dashboard` | Candidate in-app direct response modal with quick templates and atomic status transition to `contacted` |
+| FE-1824 | Embeddable Talent & Proof of Work Widget | ✅ | `embed/talent/[username]`, `portfolio/[username]` | Zero-chrome Academic Flat iframe embed widget for student blogs and personal portfolios with 1-click iframe code generator |
+| FE-1825 | 1-Click Track Syllabus & Reimbursement PDF Exporter | ✅ | `explore/learnlists/[slug]` | Formal corporate L&D training budget reimbursement proposal & curriculum syllabus generator with executive sign-off block & `@media print` styling |
 
 ---
 

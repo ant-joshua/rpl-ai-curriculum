@@ -52,6 +52,22 @@ ${docs.map((d: any) => `- **${d.title}** (${d.category || 'PROJECT'})\n  - Evide
 		toast.success('Dossier Markdown recruiter berhasil disalin untuk ATS / Slack!');
 	}
 
+	let showEmbedModal = $state(false);
+	let embedCopied = $state(false);
+
+	let embedCode = $derived.by(() => {
+		const origin = typeof window !== 'undefined' ? window.location.origin : 'https://rpl-ai-curriculum.couple-romance.workers.dev';
+		const u = portfolio?.user?.username || 'builder';
+		return `<iframe src="${origin}/embed/talent/${u}" width="380" height="340" frameborder="0" style="border:none;overflow:hidden;" title="NextWork Verified Builder Badge"></iframe>`;
+	});
+
+	function copyEmbedCode() {
+		navigator.clipboard.writeText(embedCode);
+		embedCopied = true;
+		toast.success('Kode iframe widget berhasil disalin ke clipboard!');
+		setTimeout(() => (embedCopied = false), 2500);
+	}
+
 	interface DayCell {
 		date: string;
 		count: number;
@@ -173,6 +189,9 @@ ${docs.map((d: any) => `- **${d.title}** (${d.category || 'PROJECT'})\n  - Evide
 			<button class="btn-dossier-md" onclick={copyCandidateDossier} title="Salin ringkasan kandidat format Markdown untuk ATS / Notion / Slack">
 				📋 Copy MD Dossier
 			</button>
+			<button class="btn-embed-widget" onclick={() => (showEmbedModal = true)} title="Dapatkan kode iframe widget untuk blog / website pribadi">
+				🧩 Embed Widget
+			</button>
 		</div>
 	</header>
 
@@ -282,6 +301,62 @@ ${docs.map((d: any) => `- **${d.title}** (${d.category || 'PROJECT'})\n  - Evide
 			</div>
 		{/if}
 	</section>
+
+	<!-- Embed Widget Modal -->
+	{#if showEmbedModal}
+		<div class="modal-backdrop" onclick={() => (showEmbedModal = false)}>
+			<div class="modal-card" onclick={(e) => e.stopPropagation()}>
+				<div class="modal-header">
+					<span class="modal-badge">EMBEDDABLE WIDGET</span>
+					<h3 class="modal-title">Sematkan Profil Builder di Website Anda</h3>
+					<p class="modal-sub">
+						Salin snippet iframe di bawah ini untuk menampilkan profil terverifikasi, XP, dan Proof of Work di portofolio atau blog pribadi.
+					</p>
+				</div>
+
+				<div class="modal-preview-box">
+					<span class="preview-label">Live Preview:</span>
+					<div class="preview-frame-wrap">
+						<iframe
+							src="/embed/talent/{portfolio?.user?.username}"
+							width="100%"
+							height="330"
+							style="border:none;"
+							title="NextWork Builder Preview"
+						></iframe>
+					</div>
+				</div>
+
+				<div class="modal-snippet-box">
+					<label for="embed-code-textarea" class="modal-label">Kode HTML Embed (Iframe):</label>
+					<textarea
+						id="embed-code-textarea"
+						readonly
+						class="code-textarea"
+						rows="3"
+						value={embedCode}
+					></textarea>
+				</div>
+
+				<div class="modal-actions">
+					<button
+						type="button"
+						class="btn-modal-cancel"
+						onclick={() => (showEmbedModal = false)}
+					>
+						Tutup
+					</button>
+					<button
+						type="button"
+						class="btn-modal-copy"
+						onclick={copyEmbedCode}
+					>
+						{embedCopied ? '✓ Disalin ke Clipboard!' : '📋 Salin Kode HTML'}
+					</button>
+				</div>
+			</div>
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -472,6 +547,148 @@ ${docs.map((d: any) => `- **${d.title}** (${d.category || 'PROJECT'})\n  - Evide
 	.btn-dossier-md:hover {
 		background: #1e3a5f;
 		color: #ffffff;
+	}
+
+	.btn-embed-widget {
+		background: #ffffff;
+		color: #0f172a;
+		border: 1.5px solid #0f172a;
+		padding: 0.7rem 1.1rem;
+		border-radius: 6px;
+		font-size: 0.88rem;
+		font-weight: 700;
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		transition: all 0.15s ease;
+	}
+
+	.btn-embed-widget:hover {
+		background: #0f172a;
+		color: #f8f6f1;
+	}
+
+	/* Embed Modal */
+	.modal-backdrop {
+		position: fixed;
+		inset: 0;
+		background: rgba(15, 23, 42, 0.65);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 1000;
+		padding: 1rem;
+	}
+
+	.modal-card {
+		background: #ffffff;
+		border: 2px solid #0f172a;
+		max-width: 520px;
+		width: 100%;
+		padding: 1.5rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.modal-badge {
+		font-family: monospace;
+		font-size: 0.625rem;
+		font-weight: 800;
+		background: #1e3a5f;
+		color: #ffffff;
+		padding: 0.2rem 0.5rem;
+		display: inline-block;
+		margin-bottom: 0.35rem;
+	}
+
+	.modal-title {
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 1.25rem;
+		font-weight: 700;
+		color: #0f172a;
+		margin: 0 0 0.25rem 0;
+	}
+
+	.modal-sub {
+		font-size: 0.8125rem;
+		color: #475569;
+		margin: 0;
+		line-height: 1.4;
+	}
+
+	.modal-preview-box {
+		background: #f8f6f1;
+		border: 1px solid #ded8cc;
+		padding: 0.75rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.preview-label {
+		font-family: monospace;
+		font-size: 0.6875rem;
+		font-weight: 700;
+		color: #64748b;
+	}
+
+	.preview-frame-wrap {
+		background: #ffffff;
+		border: 1px solid #0f172a;
+		display: flex;
+		justify-content: center;
+	}
+
+	.modal-snippet-box {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+
+	.modal-label {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: #1e293b;
+	}
+
+	.code-textarea {
+		width: 100%;
+		border: 1px solid #0f172a;
+		padding: 0.5rem 0.65rem;
+		font-family: monospace;
+		font-size: 0.75rem;
+		background: #f8f6f1;
+		box-sizing: border-box;
+		resize: none;
+	}
+
+	.modal-actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 0.75rem;
+		border-top: 1px solid #ded8cc;
+		padding-top: 0.85rem;
+	}
+
+	.btn-modal-cancel {
+		background: #ffffff;
+		border: 1px solid #cbd5e1;
+		color: #475569;
+		padding: 0.5rem 1rem;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.btn-modal-copy {
+		background: #1e3a5f;
+		border: 1px solid #0f172a;
+		color: #ffffff;
+		padding: 0.5rem 1.15rem;
+		font-size: 0.8125rem;
+		font-weight: 700;
+		cursor: pointer;
 	}
 
 	/* Heatmap Section */

@@ -43,7 +43,8 @@ const PUBLIC_PREFIXES = [
 	'/create',
 	'/whiteboard',
 	'/playground',
-	'/t/'
+	'/t/',
+	'/embed'
 ];
 
 function isPublicPath(pathname: string): boolean {
