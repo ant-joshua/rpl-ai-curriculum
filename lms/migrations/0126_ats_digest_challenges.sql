@@ -1,4 +1,5 @@
 -- Migration 0126: Recruiter ATS columns, Weekly PoW Digest, and Take-Home Submissions
+ALTER TABLE portfolio_documents ADD COLUMN sha256_hash TEXT DEFAULT '';
 ALTER TABLE job_applications ADD COLUMN recruiter_notes TEXT DEFAULT '';
 ALTER TABLE job_applications ADD COLUMN interview_time TEXT;
 ALTER TABLE job_applications ADD COLUMN interview_link TEXT;
