@@ -21,7 +21,7 @@ export async function GET({ platform }: { platform: App.Platform }): Promise<Res
 
 		// Generations per user (top 10)
 		const byUser = await db.prepare(
-			`SELECT g.user_id, u.name, u.email, COUNT(*) as c
+			`SELECT g.user_id, u.display_name as name, u.email, COUNT(*) as c
 			 FROM aiedu_generations g JOIN users u ON u.id = g.user_id
 			 GROUP BY g.user_id ORDER BY c DESC LIMIT 10`
 		).all<any>();

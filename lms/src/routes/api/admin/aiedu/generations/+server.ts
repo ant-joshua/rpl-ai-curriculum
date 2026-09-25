@@ -10,7 +10,7 @@ export async function GET({ request, platform }: { request: Request; platform: A
 		const docType = url.searchParams.get('doc_type') || '';
 		const limit = Math.min(parseInt(url.searchParams.get('limit') || '100', 10) || 100, 500);
 
-		let sql = `SELECT g.id, g.doc_type, g.subject, g.status, g.created_at, g.input, u.name AS user_name, u.email
+		let sql = `SELECT g.id, g.doc_type, g.subject, g.status, g.created_at, g.input, u.display_name AS user_name, u.email
 			   FROM aiedu_generations g JOIN users u ON u.id = g.user_id WHERE 1=1`;
 		const params: string[] = [];
 		if (userId) { sql += ' AND g.user_id = ?'; params.push(userId); }
