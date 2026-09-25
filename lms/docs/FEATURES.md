@@ -202,6 +202,9 @@
 | FE-1809 | AI Workspace Co-pilot / Socratic Debugger | ✅ | `api/projects/[slug]/ask-ai`, `projects/[slug]/workspace` | 9router deepseek-v4-flash, Socratic mentoring without answer leaks |
 | FE-1810 | Structured 3-Axis Peer Review Rubric | ✅ | `api/verify/pow/[docId]/reviews`, `verify/pow/[docId]` | `portfolio_document_reviews` (Arch, Code, Docs ratings 1-5★) |
 | FE-1811 | Builder Activity Heatmap (52-week calendar grid) | ✅ | `portfolio/[username]` | GitHub-style 52-week activity calendar grid with verified stats |
+| FE-1812 | 1200x630 Academic Flat Dynamic OpenGraph Cards | ✅ | `api/og/pow/[docId]`, `api/og/cert/[id]`, `api/og/portfolio/[username]` | High-res SVG social preview cards with candidate metadata & edge verification |
+| FE-1813 | 1-Click Print & PDF Dossier/Certificate Exporter | ✅ | `verify/pow/[docId]`, `certificates/track/[id]` | Optimized `@media print` layout for A4 PDF export without screen artifacts |
+| FE-1814 | AI Gateway Edge Rate Limiter | ✅ | `api/projects/[slug]/ask-ai`, `api/learnlists/[slug]/defense` | Sliding-window edge limiter per IP to guard AI gateway against token depletion |
 
 ---
 
