@@ -220,6 +220,10 @@
 | FE-1827 | Automated GitHub Webhook Ingest & Commit Verification | ✅ | `api/webhooks/github/commit` | Real-time HMAC-SHA256 GitHub push webhook ingestion awarding XP for verified architecture artifacts |
 | FE-1828 | Live Edge Network Benchmark Lab | ✅ | `tools/edge-bench`, `api/bench/ping` | Real-time HTTP/3 vs HTTP/2 RTT, jitter, and throughput benchmark with cryptographically hashed proof exporter |
 | FE-1829 | Engineering Team & Pair Programming Lobby | ✅ | `lobby`, `api/lobby`, `api/lobby/[id]/join` | Peer-to-peer study and coding room dispatcher with instant whiteboard integration and partner notifications |
+| FE-1830 | Recruiter Kanban ATS & Candidate Pipeline | ✅ | `recruiter/pipeline`, `api/recruiter/applications` | Recruiter candidate lifecycle management with status drag/move, interview scheduler, in-app notifications, and quick PoW inspector |
+| FE-1831 | Edge Architecture Visual Canvas & Diagram Exporter | ✅ | `tools/arch-canvas` | Interactive node-based edge system architect tool with live resilience linter and 1-click SVG/Mermaid.js export |
+| FE-1832 | Live Take-Home Coding Challenge Simulator | ✅ | `challenges/take-home`, `api/challenges/take-home` | Real-world technical screening scenarios (singleflight cache stampede guard, leaky token bucket) with automated sandbox test asserts and Verified Bug Hunter badge |
+| FE-1833 | Community Weekly PoW Digest & Broadcast Engine | ✅ | `explore/digest`, `api/cron/pow-digest`, `api/explore/digest` | Automated weekly engineering showcase compiling top PoWs, oral defense leaders, and active roles with 1-click Discord webhook & newsletter broadcast |
 
 ---
 

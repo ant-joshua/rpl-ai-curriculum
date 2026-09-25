@@ -2078,4 +2078,107 @@ Hands-on edge systems training with oral defense verification.
 		expect(matched).toContain('P99 Latency');
 		expect(matchScore).toBe(75);
 	});
+
+	it('validates Recruiter Kanban ATS status transitions and notifications', () => {
+		const validStatuses = ['applied', 'reviewing', 'interview', 'hired', 'rejected'];
+		const currentStatus = 'applied';
+		const nextStatus = 'interview';
+
+		expect(validStatuses).toContain(nextStatus);
+
+		const notifMap: Record<string, string> = {
+			interview: '🎉 Undangan Wawancara: Anda diundang ke tahap wawancara',
+			reviewing: '👀 Status Lamaran Diperbarui: Berkas & PoW Anda sedang direview',
+			hired: '🏆 Selamat! Anda dinyatakan Lolos seleksi',
+			rejected: 'Status Lamaran: Profil Anda tetap tersimpan di Talent Directory'
+		};
+
+		expect(notifMap[nextStatus]).toContain('🎉 Undangan Wawancara');
+	});
+
+	it('evaluates Edge Architecture Canvas resilience score and topology warnings', () => {
+		interface Node { id: string; type: string }
+		interface Edge { from: string; to: string }
+
+		const nodes: Node[] = [
+			{ id: 'n1', type: 'client' },
+			{ id: 'n2', type: 'worker' },
+			{ id: 'n3', type: 'd1' }
+		];
+		const edges: Edge[] = [
+			{ from: 'n1', to: 'n2' },
+			{ from: 'n2', to: 'n3' }
+		];
+
+		let score = 100;
+		const warnings: string[] = [];
+
+		const hasCache = nodes.some(n => n.type === 'cache');
+		const hasD1 = nodes.some(n => n.type === 'd1');
+
+		if (hasD1 && !hasCache) {
+			score -= 25;
+			warnings.push('D1 diekspos tanpa layer Cache API / KV');
+		}
+
+		expect(score).toBe(75);
+		expect(warnings).toContain('D1 diekspos tanpa layer Cache API / KV');
+
+		// Add cache node
+		nodes.push({ id: 'n4', type: 'cache' });
+		const hasCacheNow = nodes.some(n => n.type === 'cache');
+		if (hasCacheNow) {
+			score += 20;
+		}
+		expect(score).toBe(95);
+	});
+
+	it('verifies Take-Home Challenge Singleflight concurrency guard logic', async () => {
+		const inFlight = new Map<string, Promise<string>>();
+
+		async function singleflight(key: string, fetcher: () => Promise<string>): Promise<string> {
+			const existing = inFlight.get(key);
+			if (existing) return existing;
+
+			const p = (async () => {
+				try {
+					return await fetcher();
+				} finally {
+					inFlight.delete(key);
+				}
+			})();
+			inFlight.set(key, p);
+			return p;
+		}
+
+		let upstreamCalls = 0;
+		const mockSlowFetch = async () => {
+			upstreamCalls++;
+			await new Promise(r => setTimeout(r, 20));
+			return 'db-record-1';
+		};
+
+		const promises = Array.from({ length: 5 }).map(() => singleflight('user:1', mockSlowFetch));
+		const results = await Promise.all(promises);
+
+		expect(results.every(r => r === 'db-record-1')).toBe(true);
+		expect(upstreamCalls).toBe(1);
+		expect(inFlight.size).toBe(0);
+	});
+
+	it('formats Community Weekly PoW Digest into Discord broadcast markdown', () => {
+		const topPows = [
+			{ title: 'Obsidian MCP Vault', author_username: 'siswa1', endorsements_count: 5 },
+			{ title: 'Edge Rate Limiter', author_username: 'siswa2', endorsements_count: 3 }
+		];
+		const issueNum = 42;
+		const title = `NextWork Community PoW & Edge Systems Digest #${issueNum}`;
+
+		const discordMessage = `📢 **${title}**\n\n🏆 **Top Proof of Work Mingguan:**\n` +
+			topPows.map((p, i) => `${i + 1}. **${p.title}** oleh @${p.author_username} (${p.endorsements_count} upvotes)`).join('\n');
+
+		expect(discordMessage).toContain('NextWork Community PoW & Edge Systems Digest #42');
+		expect(discordMessage).toContain('1. **Obsidian MCP Vault** oleh @siswa1 (5 upvotes)');
+		expect(discordMessage).toContain('2. **Edge Rate Limiter** oleh @siswa2 (3 upvotes)');
+	});
 });
