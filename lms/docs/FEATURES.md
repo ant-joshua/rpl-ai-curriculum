@@ -187,6 +187,20 @@
 
 ---
 
+## EPIC 18: LearnLists, Proof of Work, AI Defense & Talent Network (EP-POW)
+
+| ID | Feature | Status | Routes / Endpoints | Tables / Notes |
+|---|---|---|---|---|
+| FE-1801 | Curated Role LearnLists & Project Roadmaps | ✅ | `explore/learnlists`, `explore/learnlists/[slug]`, `api/learnlists/*` | `learnlists`, `learnlist_items`, `learnlist_enrollments`, `learnlist_bookmarks` |
+| FE-1802 | AI Role Roadmapper & Custom Track Creator | ✅ | `explore/learnlists/create`, `api/learnlists/ai-generate`, `api/learnlists/create` | 9router fallback generator, fork track schema |
+| FE-1803 | AI Architecture Defense & Passing Gatekeeper | ✅ | `api/learnlists/[slug]/defense`, `project-defense-modal` | `project_architecture_defenses`, score >= 75 gatekeeper |
+| FE-1804 | Recruiter Proof Inspector & Cryptographic Verification | ✅ | `verify/pow/[docId]`, `api/verify/pow/[docId]` | SHA-256 tamper-proof ledger hash, public access bypass |
+| FE-1805 | Recruiter Talent Directory | ✅ | `explore/talent`, `api/explore/talent` | Filter by track, min defense score, skills, candidates list |
+| FE-1806 | PoW Peer Endorsement & Upvotes | ✅ | `api/verify/pow/[docId]/endorse` | `portfolio_document_endorsements`, toggle vote + author XP |
+| FE-1807 | 1-Click LinkedIn & X Credential Share | ✅ | `verify/pow/[docId]`, `certificates/track/[id]` | Direct LinkedIn Certification add URL + Open Graph tags |
+
+---
+
 ## Feature gaps / not-yet-built (candidates)
 
 | ID | Feature | Status | Notes |
