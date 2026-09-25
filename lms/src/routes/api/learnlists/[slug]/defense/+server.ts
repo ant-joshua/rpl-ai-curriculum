@@ -280,11 +280,12 @@ Respond ONLY with valid JSON in this exact structure:
 				};
 			}
 
+			const isMock = Boolean(body.isMock);
 			const passed = evaluation.score >= 75;
 			const awardedXp = passed ? 150 : 25;
 
-			// If user is authenticated, save record to D1
-			if (user && user.isAuth) {
+			// If user is authenticated and NOT a mock test, save record to D1
+			if (!isMock && user && user.isAuth) {
 				const defenseId = `def-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 				const projectSlugKey = `track:${trackSlug}`;
 
@@ -322,7 +323,8 @@ Respond ONLY with valid JSON in this exact structure:
 				evaluation: {
 					...evaluation,
 					passed,
-					awardedXp
+					awardedXp: isMock ? 0 : awardedXp,
+					isMock
 				}
 			});
 		}

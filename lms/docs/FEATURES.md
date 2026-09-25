@@ -205,6 +205,9 @@
 | FE-1812 | 1200x630 Academic Flat Dynamic OpenGraph Cards | ✅ | `api/og/pow/[docId]`, `api/og/cert/[id]`, `api/og/portfolio/[username]` | High-res SVG social preview cards with candidate metadata & edge verification |
 | FE-1813 | 1-Click Print & PDF Dossier/Certificate Exporter | ✅ | `verify/pow/[docId]`, `certificates/track/[id]` | Optimized `@media print` layout for A4 PDF export without screen artifacts |
 | FE-1814 | AI Gateway Edge Rate Limiter | ✅ | `api/projects/[slug]/ask-ai`, `api/learnlists/[slug]/defense` | Sliding-window edge limiter per IP to guard AI gateway against token depletion |
+| FE-1815 | Recruiter Candidate Outreach & Direct Inquiry | ✅ | `explore/talent`, `api/explore/talent/[userId]/inquire` | `recruiter_inquiries`, modal outreach, in-app notifications |
+| FE-1816 | Interactive Mock Architecture Defense Simulator | ✅ | `api/learnlists/[slug]/defense`, `explore/learnlists/[slug]` | Zero-risk practice mode for defense questions without cooldown or record alter |
+| FE-1817 | LearnList Track Hall of Fame / Top Defenders Ranking | ✅ | `api/learnlists/[slug]`, `explore/learnlists/[slug]` | Live ranking of top 5 highest-scoring defenders for each track |
 
 ---
 

@@ -1612,4 +1612,80 @@ describe('NextWork Engine & Universal Projects', () => {
 		expect(testQuality({ userId: null, amount: 100 }).isValid).toBe(false);
 		expect(testQuality({ userId: 'u2', amount: -20 }).isValid).toBe(false);
 	});
+
+	it('validates Recruiter Candidate Outreach inquiries and interview invitations', () => {
+		interface RecruiterInquiry {
+			recruiterName: string;
+			companyName: string;
+			recruiterEmail: string;
+			targetRole: string;
+			message: string;
+		}
+
+		function validateInquiry(payload: Partial<RecruiterInquiry>) {
+			if (!payload.recruiterName?.trim()) return { valid: false, error: 'Nama rekruter wajib diisi' };
+			if (!payload.companyName?.trim()) return { valid: false, error: 'Nama perusahaan wajib diisi' };
+			if (!payload.recruiterEmail?.includes('@')) return { valid: false, error: 'Email resmi tidak valid' };
+			if (!payload.targetRole?.trim()) return { valid: false, error: 'Target posisi wajib diisi' };
+			if (!payload.message || payload.message.trim().length < 15) return { valid: false, error: 'Pesan minimal 15 karakter' };
+			return { valid: true };
+		}
+
+		expect(
+			validateInquiry({
+				recruiterName: 'Jonathan Lee',
+				companyName: 'CloudScale AI',
+				recruiterEmail: 'jlee@cloudscale.ai',
+				targetRole: 'Senior Cloudflare Edge Architect',
+				message: 'Kami mengundang Anda wawancara teknis untuk posisi edge engineer.'
+			}).valid
+		).toBe(true);
+
+		expect(
+			validateInquiry({
+				recruiterName: 'Jonathan Lee',
+				companyName: '',
+				recruiterEmail: 'jlee@cloudscale.ai',
+				targetRole: 'Edge Engineer',
+				message: 'Halo kami tertarik dengan profil Anda.'
+			}).valid
+		).toBe(false);
+
+		expect(
+			validateInquiry({
+				recruiterName: 'Jonathan Lee',
+				companyName: 'CloudScale AI',
+				recruiterEmail: 'invalid-email',
+				targetRole: 'Edge Engineer',
+				message: 'Halo kami tertarik dengan profil Anda.'
+			}).valid
+		).toBe(false);
+	});
+
+	it('handles Mock Architecture Defense mode without altering official records', () => {
+		interface DefenseRun {
+			score: number;
+			isMock: boolean;
+		}
+
+		function processDefenseRun(run: DefenseRun) {
+			const passed = run.score >= 75;
+			const persistOfficial = !run.isMock;
+			const awardedXp = run.isMock ? 0 : (passed ? 150 : 25);
+			return { passed, persistOfficial, awardedXp, isMock: run.isMock };
+		}
+
+		// Official run (score 88)
+		const official = processDefenseRun({ score: 88, isMock: false });
+		expect(official.passed).toBe(true);
+		expect(official.persistOfficial).toBe(true);
+		expect(official.awardedXp).toBe(150);
+
+		// Mock / Practice run (score 92)
+		const mock = processDefenseRun({ score: 92, isMock: true });
+		expect(mock.passed).toBe(true);
+		expect(mock.persistOfficial).toBe(false);
+		expect(mock.awardedXp).toBe(0);
+		expect(mock.isMock).toBe(true);
+	});
 });

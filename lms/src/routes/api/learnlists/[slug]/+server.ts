@@ -159,6 +159,25 @@ export async function GET({
 		const progressPercent = projectSlugs.length > 0 ? Math.round((completedCount / projectSlugs.length) * 100) : 0;
 		const isFullyCompleted = projectSlugs.length > 0 && completedCount === projectSlugs.length;
 
+		// Fetch top defenders for this track
+		let topDefenders: any[] = [];
+		try {
+			const { results } = await db
+				.prepare(
+					`SELECT d.score, d.created_at, u.id as user_id, u.display_name, u.username, u.avatar_url
+					 FROM project_architecture_defenses d
+					 JOIN users u ON u.id = d.user_id
+					 WHERE (d.project_slug = ? OR d.project_slug = ?) AND d.passed = 1
+					 ORDER BY d.score DESC, d.created_at ASC
+					 LIMIT 5`
+				)
+				.bind(slug, `track:${slug}`)
+				.all();
+			topDefenders = results || [];
+		} catch {
+			topDefenders = [];
+		}
+
 		return jsonResponse({
 			success: true,
 			data: {
@@ -177,6 +196,7 @@ export async function GET({
 				completedProjects: completedCount,
 				progressPercent,
 				isFullyCompleted,
+				topDefenders,
 				isBookmarked: Boolean(bookmark),
 				submissions,
 				enrollment: enrollment

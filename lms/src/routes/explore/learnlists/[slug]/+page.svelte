@@ -26,6 +26,7 @@
 	let defenseAnswers = $state<string[]>(['', '', '']);
 	let defenseEvaluation = $state<any>(null);
 	let hasDefended = $state(false);
+	let isMockDefense = $state(false);
 
 	// --- ATS Resume Exporter State ---
 	let resumeFormat = $state<'plain' | 'markdown' | 'latex'>('plain');
@@ -93,17 +94,21 @@
 			const res = await fetch(`/api/learnlists/${learnlist.slug}/defense`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ action: 'evaluate', answers: payload })
+				body: JSON.stringify({ action: 'evaluate', answers: payload, isMock: isMockDefense })
 			});
 			const json = await res.json();
 
 			if (json.success && json.evaluation) {
 				defenseEvaluation = json.evaluation;
-				hasDefended = Boolean(json.evaluation.passed);
-				if (hasDefended) {
-					addToast(`🎉 Selamat! Kamu lulus Architecture Defense (Skor: ${json.evaluation.score}/100, +${json.evaluation.awardedXp} XP)!`, 'success');
+				if (isMockDefense) {
+					addToast(`🧪 Hasil Latihan Mock Defense: ${json.evaluation.score}/100 (${json.evaluation.verdict}). Latihan tidak memengaruhi status sertifikasi.`, 'info');
 				} else {
-					addToast(`⚠️ Skor Defense: ${json.evaluation.score}/100. Diperlukan revisi teknis untuk mencapai batas 75.`, 'warning');
+					hasDefended = Boolean(json.evaluation.passed);
+					if (hasDefended) {
+						addToast(`🎉 Selamat! Kamu lulus Architecture Defense (Skor: ${json.evaluation.score}/100, +${json.evaluation.awardedXp} XP)!`, 'success');
+					} else {
+						addToast(`⚠️ Skor Defense: ${json.evaluation.score}/100. Diperlukan revisi teknis untuk mencapai batas 75.`, 'warning');
+					}
 				}
 			} else {
 				addToast(json.error || 'Evaluasi defense gagal.', 'error');
@@ -709,6 +714,27 @@
 						</div>
 					</div>
 
+					<!-- Track Hall of Fame / Top Defenders -->
+					{#if learnlist.topDefenders && learnlist.topDefenders.length > 0}
+						<div class="hof-box">
+							<div class="hof-box-header">
+								<span class="hof-kicker">VERIFIED ARCHITECTS</span>
+								<h3 class="hof-heading">🏆 Track Hall of Fame</h3>
+							</div>
+							<div class="hof-list">
+								{#each learnlist.topDefenders as def, idx}
+									<a href={`/portfolio/${def.username}`} class="hof-item">
+										<div class="hof-left">
+											<span class="hof-rank {idx === 0 ? 'gold' : ''}">#{idx + 1}</span>
+											<span class="hof-name">{def.display_name || def.username}</span>
+										</div>
+										<span class="hof-score">{def.score}/100</span>
+									</a>
+								{/each}
+							</div>
+						</div>
+					{/if}
+
 					<!-- Quick Jump Box -->
 					<div class="quick-jump-box">
 						<h4 class="jump-heading">Curriculum Parts</h4>
@@ -791,6 +817,33 @@
 							</button>
 						</div>
 					{:else}
+						<!-- Mode Selector Toggle -->
+						<div class="defense-mode-toggle">
+							<button
+								type="button"
+								class="mode-toggle-btn {!isMockDefense ? 'active' : ''}"
+								onclick={() => (isMockDefense = false)}
+							>
+								⚡ Ujian Resmi (Batas Sertifikasi)
+							</button>
+							<button
+								type="button"
+								class="mode-toggle-btn {isMockDefense ? 'active' : ''}"
+								onclick={() => (isMockDefense = true)}
+							>
+								🧪 Mode Latihan Bebas (Mock Defense)
+							</button>
+						</div>
+
+						{#if isMockDefense}
+							<div class="mock-defense-alert">
+								<span class="mda-icon">🧪</span>
+								<div class="mda-text">
+									<strong>Mode Latihan Bebas Aktif:</strong> Jawabanmu akan dievaluasi langsung oleh AI Principal Architect untuk latihan tanpa memengaruhi rekor atau cooldown sertifikasi resmi.
+								</div>
+							</div>
+						{/if}
+
 						<form class="defense-form" onsubmit={(e) => { e.preventDefault(); submitDefenseAnswers(); }}>
 							<div class="questions-stack">
 								{#each defenseQuestions as q, idx (q.id || idx)}
@@ -1834,6 +1887,124 @@
 	.jump-hours {
 		font-weight: 700;
 		color: #64748b;
+	}
+
+	/* Hall of Fame Box */
+	.hof-box {
+		border: 1px solid #ded8cc;
+		background: #ffffff;
+		padding: 1.25rem;
+		margin-bottom: 1.5rem;
+	}
+
+	.hof-box-header {
+		margin-bottom: 0.75rem;
+	}
+
+	.hof-kicker {
+		font-size: 0.625rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		color: #b8860b;
+	}
+
+	.hof-heading {
+		font-size: 1rem;
+		font-weight: 800;
+		margin: 0.2rem 0 0 0;
+		color: #0f172a;
+	}
+
+	.hof-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.hof-item {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: 0.4rem 0.6rem;
+		border: 1px solid #e2e8f0;
+		background: #f8fafc;
+		text-decoration: none;
+		color: inherit;
+		transition: background 0.15s;
+	}
+
+	.hof-item:hover {
+		background: #f1f5f9;
+		border-color: #cbd5e1;
+	}
+
+	.hof-left {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.hof-rank {
+		font-size: 0.75rem;
+		font-weight: 800;
+		color: #64748b;
+	}
+
+	.hof-rank.gold {
+		color: #b8860b;
+	}
+
+	.hof-name {
+		font-size: 0.8125rem;
+		font-weight: 700;
+		color: #1e3a5f;
+	}
+
+	.hof-score {
+		font-size: 0.75rem;
+		font-weight: 800;
+		color: #2d7a4f;
+		background: #eaf4ed;
+		padding: 0.15rem 0.4rem;
+	}
+
+	/* Defense Mode Switcher & Alert */
+	.defense-mode-toggle {
+		display: flex;
+		gap: 0.5rem;
+		margin-bottom: 1.25rem;
+	}
+
+	.mode-toggle-btn {
+		flex: 1;
+		padding: 0.6rem 1rem;
+		font-size: 0.8125rem;
+		font-weight: 700;
+		border: 1px solid #0f172a;
+		background: #f8f6f1;
+		color: #0f172a;
+		cursor: pointer;
+	}
+
+	.mode-toggle-btn.active {
+		background: #1e3a5f;
+		color: #ffffff;
+	}
+
+	.mock-defense-alert {
+		display: flex;
+		gap: 0.75rem;
+		background: #e0f2fe;
+		border: 1px solid #0284c7;
+		padding: 0.75rem 1rem;
+		margin-bottom: 1.5rem;
+		font-size: 0.8125rem;
+		color: #0369a1;
+		align-items: center;
+	}
+
+	.mda-icon {
+		font-size: 1.25rem;
 	}
 
 	/* TAB 2: DEFENSE GATEKEEPER */
