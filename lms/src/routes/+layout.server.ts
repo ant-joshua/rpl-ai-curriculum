@@ -31,7 +31,6 @@ const PUBLIC_PREFIXES = [
 	'/certificates/',
 	'/verify/',
 	'/announcements',
-	'/ai-course',
 	'/slides',
 	'/content',
 	'/practice',

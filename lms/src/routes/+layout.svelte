@@ -52,7 +52,7 @@
 		}
 		const nav = [
 			{ href: auth.isLoggedIn || user.isLoggedIn ? '/dashboard' : '/', icon: 'home', label: 'Dashboard', match: ['/dashboard'] },
-			{ href: '/catalog', icon: 'book', label: 'Belajar', match: ['/catalog', '/learn', '/tracks', '/ai-course', '/module', '/exercises', '/flashcards', '/planner', '/aiedu', '/tutor', '/explore/learnlists'] },
+			{ href: '/catalog', icon: 'book', label: 'Belajar', match: ['/catalog', '/learn', '/tracks', '/module', '/exercises', '/flashcards', '/planner', '/aiedu', '/tutor', '/explore/learnlists'] },
 			{ href: '/projects', icon: 'rocket', label: 'Engineering', match: ['/projects', '/tools', '/whiteboard', '/create', '/lobby', '/challenges', '/drills'] },
 			{ href: '/portfolio', icon: 'award', label: 'Karir', match: ['/portfolio', '/jobs', '/recruiter', '/my/certificates', '/certificates', '/badges', '/verify', '/explore/digest'] },
 		];
@@ -68,7 +68,7 @@
 			label: 'Belajar',
 			items: [
 				{ href: '/tracks', icon: 'compass', label: 'Career Tracks' },
-				{ href: '/ai-course', icon: 'graduation-cap', label: 'AI Course (41 Modul)' },
+				{ href: '/learn/offering-ai-complete/syllabus', icon: 'graduation-cap', label: 'AI Course (41 Modul)' },
 				{ href: '/exercises', icon: 'dumbbell', label: 'Latihan Soal & Kuis' },
 				{ href: '/flashcards', icon: 'layers', label: 'Spaced Flashcards' },
 				{ href: '/planner', icon: 'calendar', label: 'Study Planner' },
@@ -334,7 +334,6 @@
 		$page.route.id?.startsWith('/(backoffice)') ||
 		$page.route.id?.startsWith('/my/') ||
 		$page.route.id === '/my' ||
-		$page.route.id?.startsWith('/ai-course/') ||
 		$page.route.id?.startsWith('/embed/') ||
 		false
 	);

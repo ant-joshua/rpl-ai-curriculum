@@ -2534,7 +2534,7 @@ export class CollaborativeSyncEngine {
 	it('keeps the LMS primary navigation at 4 core tabs with grouped tool sections', () => {
 		const primaryNav = [
 			{ href: '/dashboard', label: 'Dashboard', match: ['/dashboard'] },
-			{ href: '/catalog', label: 'Belajar', match: ['/catalog', '/learn', '/tracks', '/ai-course'] },
+			{ href: '/catalog', label: 'Belajar', match: ['/catalog', '/learn', '/tracks'] },
 			{ href: '/projects', label: 'Engineering', match: ['/projects', '/tools', '/lobby'] },
 			{ href: '/portfolio', label: 'Karir', match: ['/portfolio', '/jobs', '/recruiter'] }
 		];
@@ -2544,11 +2544,15 @@ export class CollaborativeSyncEngine {
 
 		// Every learning-ish route must resolve to exactly one primary tab.
 		const allMatch = primaryNav.flatMap((n) => n.match);
-		for (const route of ['/catalog', '/ai-course', '/learn/x', '/tracks/missions', '/lobby', '/tools/edge-bench', '/jobs', '/recruiter/pipeline']) {
+		for (const route of ['/catalog', '/learn/x', '/tracks/missions', '/lobby', '/tools/edge-bench', '/jobs', '/recruiter/pipeline']) {
 			const owners = primaryNav.filter((n) => n.match.some((m) => route.startsWith(m)));
 			expect(owners.length, `${route} matched by ${owners.length} tabs`).toBe(1);
 		}
 		expect(allMatch.includes('/dashboard')).toBe(true);
+
+		// /ai-course is a deleted route (301 -> /catalog). No tab may claim it.
+		const legacyOwners = primaryNav.filter((n) => n.match.some((m) => '/ai-course'.startsWith(m)));
+		expect(legacyOwners, 'legacy /ai-course claimed by a nav tab').toEqual([]);
 	});
 
 	it('resolves active nav state via match prefixes and exact root', () => {
@@ -2565,7 +2569,7 @@ export class CollaborativeSyncEngine {
 		expect(isActive('/dashboard/settings', ['/dashboard'])).toBe(true);
 		expect(isActive('/catalog', ['/catalog', '/learn'])).toBe(true);
 		expect(isActive('/learn/abc/syllabus', ['/catalog', '/learn'])).toBe(true);
-		expect(isActive('/ai-course/01', ['/catalog', '/learn', '/ai-course'])).toBe(true);
+		expect(isActive('/ai-course/01', ['/catalog', '/learn'])).toBe(false);
 		expect(isActive('/portfolio/me', ['/portfolio', '/jobs'])).toBe(true);
 		expect(isActive('/my/settings', ['/portfolio', '/jobs'])).toBe(false);
 	});
@@ -2579,5 +2583,46 @@ export class CollaborativeSyncEngine {
 		expect(shouldShow(3, 0, false)).toBe(false);
 		expect(shouldShow(0, 2, false)).toBe(false);
 		expect(shouldShow(5, 2, false)).toBe(false);
+	});
+
+	it('keeps the deleted /ai-course route out of all source (redirect + API only)', () => {
+		const srcDir = path.resolve(__dirname, '../src');
+		// Allowed to mention /ai-course:
+		//  - hooks.server.ts: 301 redirect for legacy links
+		//  - routes/api/ai-course/**: live D1-backed API endpoint (path prefix /api/ai-course)
+		const allowlisted = ['hooks.server.ts', 'routes/api/ai-course'];
+
+		const violations: string[] = [];
+
+		function walk(dir: string) {
+			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+				const full = path.join(dir, entry.name);
+				if (entry.isDirectory()) {
+					walk(full);
+					continue;
+				}
+				if (!/\.(svelte|ts)$/.test(entry.name)) continue;
+
+				const rel = path.relative(srcDir, full).split(path.sep).join('/');
+				if (allowlisted.some((a) => rel === a || rel.startsWith(a + '/'))) continue;
+
+				const text = fs.readFileSync(full, 'utf-8');
+				// /ai-course NOT preceded by a letter — so /api/ai-course is excluded.
+				const re = /(^|[^a-zA-Z])\/ai-course(\/|['"`?\s#)]]|$)/g;
+				let m: RegExpExecArray | null;
+				while ((m = re.exec(text)) !== null) {
+					const start = Math.max(0, m.index - 24);
+					const snippet = text.slice(start, m.index + 32).replace(/\n/g, '\\n');
+					violations.push(`${rel}: ...${snippet}...`);
+				}
+			}
+		}
+
+		walk(srcDir);
+
+		expect(
+			violations,
+			`Deleted /ai-course route still referenced in source:\n${violations.join('\n')}`
+		).toEqual([]);
 	});
 });

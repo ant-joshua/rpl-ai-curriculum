@@ -31,7 +31,7 @@
 			title: 'Coba Satu Modul AI',
 			desc: '41 modul AI lengkap — teori, latihan, sampai capstone project.',
 			cta: 'Mulai AI Course',
-			href: '/ai-course',
+			href: '/learn/offering-ai-complete/syllabus',
 			icon: 'graduation-cap',
 		},
 		{

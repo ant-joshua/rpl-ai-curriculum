@@ -257,9 +257,9 @@
 			milestones: [
 				{
 					id: 'm_ai_1',
-					title: 'AI Course: 21 Modul Komprehensif AI Engineering',
+					title: 'AI Course: 41 Modul Komprehensif AI Engineering',
 					type: 'THEORY',
-					moduleRef: '/ai-course',
+					moduleRef: '/learn/offering-ai-complete/syllabus',
 					description: 'Prinsip LLM orchestration, structured output, prompt engineering, dan multi-agent RAG.',
 					xp: 200,
 					completed: false,

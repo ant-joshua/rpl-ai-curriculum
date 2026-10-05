@@ -205,7 +205,7 @@
 		<div class="section">
 			<h2 class="section-title">Quick Actions</h2>
 			<div class="actions-row">
-				<a href="/ai-course" class="action-btn">🤖 AI Course</a>
+				<a href="/learn/offering-ai-complete/syllabus" class="action-btn">🤖 AI Course</a>
 				<a href="/my/grades" class="action-btn">📝 My Grades</a>
 				<a href="/my/certificates" class="action-btn">🏆 Certificates</a>
 			</div>

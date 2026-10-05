@@ -57,7 +57,7 @@
   <h2>Siap membangun portofolio engineering Anda?</h2>
   <div class="hero-actions">
     <a href="/register" class="cta-button primary-cta">Daftar Akun Gratis →</a>
-    <a href="/ai-course" class="cta-button secondary-cta">Baca 21 Modul AI</a>
+    <a href="/catalog" class="cta-button secondary-cta">Baca 41 Modul AI</a>
   </div>
 </section>
 

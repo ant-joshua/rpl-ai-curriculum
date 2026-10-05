@@ -36,6 +36,14 @@ export async function handle({ event, resolve }: {
 		return Response.redirect(redirectUrl.toString(), 301);
 	}
 
+	// Legacy standalone AI-course reader — course now lives in the catalog + D1.
+	if (path === '/ai-course' || path.startsWith('/ai-course/')) {
+		const redirectUrl = new URL(event.request.url);
+		redirectUrl.pathname = '/catalog';
+		redirectUrl.search = '';
+		return Response.redirect(redirectUrl.toString(), 301);
+	}
+
 	// Rate limiting for API routes (skip static files)
 	// Method-aware: mutations (POST/PATCH/DELETE) get a stricter limit
 	if (path.startsWith('/api/')) {

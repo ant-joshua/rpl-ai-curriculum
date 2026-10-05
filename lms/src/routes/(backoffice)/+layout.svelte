@@ -97,7 +97,7 @@
 		// Student nav
 		{ path: '/student', icon: 'home', label: 'Dashboard Siswa', roles: ['student'] },
 		{ path: '/admin/courses', icon: 'book-open', label: 'Kursus Saya', roles: ['student'] },
-		{ path: '/ai-course', icon: 'sparkles', label: 'AI Course', roles: ['student'] },
+		{ path: '/learn/offering-ai-complete/syllabus', icon: 'sparkles', label: 'AI Course', roles: ['student'] },
 	];
 
 	const navItems = $derived(allNavItems.filter(item => item.roles.includes(userRole)));

@@ -29,33 +29,25 @@ export async function load({ params, platform, request, locals }: { params: { of
 
 	if (!offering) throw error(404, 'Course offering not found');
 
-	// Fetch content_blocks tree for this offering
-	const { results: treeBlocks } = await db
+	// Fetch published lessons from the lessons table.
+	// This is the source of truth for all offerings — content_blocks.type is
+	// CHECK-constrained to content kinds ('text','video',...) and cannot hold
+	// 'lesson'/'section', so the old type='lesson' filter matched ~0 rows for
+	// most offerings (progress bar stuck at 0/0, lesson list blank).
+	const { results: lessonRows } = await db
 		.prepare(
-			`SELECT id, type, title, subtitle, slug, parent_id, order_index,
-			        duration_min, is_optional, unlock_days, visibility, weight, due_date,
-			        source_id
-			 FROM content_blocks
-			 WHERE course_offering_id = ?
-			 ORDER BY order_index ASC`
+			`SELECT l.id, l.title, l.slug, l.order_index, l.duration_minutes,
+			        l.is_optional, l.unlock_days, l.content_block_id,
+			        cb.type AS block_type
+			 FROM lessons l
+			 LEFT JOIN content_blocks cb ON cb.id = l.content_block_id
+			 WHERE l.course_offering_id = ? AND l.status = 'published'
+			 ORDER BY l.order_index ASC`
 		)
 		.bind(params.offeringId)
 		.all<any>();
 
-	// Build tree from flat list
-	function buildTree(blocks: any[], parentId: string | null = null): any[] {
-		return blocks
-			.filter((b: any) => b.parent_id === parentId)
-			.sort((a: any, b: any) => a.order_index - b.order_index)
-			.map((b: any) => ({
-				...b,
-				children: buildTree(blocks, b.id)
-			}));
-	}
-
-	const tree = buildTree(treeBlocks || []);
-
-	// Fetch completed lessons for this user
+	// Completed lessons for this user (progress keyed by offering + lesson slug)
 	const { results: completed } = await db
 		.prepare(
 			`SELECT session_id, completed
@@ -67,88 +59,43 @@ export async function load({ params, platform, request, locals }: { params: { of
 
 	const completedSlugs = new Set((completed || []).map((c: any) => c.session_id));
 
-	// Fetch prerequisites for lock checking
-	const { results: prereqs } = await db
-		.prepare(
-			`SELECT p.prerequisite_id, p.dependent_id
-			 FROM prerequisites p
-			 JOIN lessons ld ON ld.id = p.dependent_id
-			 WHERE ld.course_offering_id = ?`
-		)
-		.bind(params.offeringId)
-		.all<{ prerequisite_id: string; dependent_id: string }>();
-
-	const prereqMap = new Map<string, string[]>();
-	for (const p of prereqs || []) {
-		const list = prereqMap.get(p.dependent_id) || [];
-		list.push(p.prerequisite_id);
-		prereqMap.set(p.dependent_id, list);
-	}
-
-	// Check unlock_days
+	// Day counter for unlock_days gating
 	const startDate = offering.start_date ? new Date(offering.start_date) : null;
 	const daysSinceStart = startDate
 		? Math.floor((Date.now() - startDate.getTime()) / (1000 * 60 * 60 * 24))
 		: 999;
 
-	// Annotate tree with completion/lock status
-	function annotateTree(nodes: any[]): any[] {
-		return nodes.map((n: any) => {
-			const isLesson = n.type === 'lesson';
-			const isCompleted = isLesson ? completedSlugs.has(n.slug) : false;
-
-			let isLocked = false;
-			let lockedReason = '';
-
-			if (isLesson && n.unlock_days && daysSinceStart < n.unlock_days) {
-				isLocked = true;
-				lockedReason = `Terbuka pada hari ke-${n.unlock_days} (${Math.ceil(n.unlock_days - daysSinceStart)} hari lagi)`;
-			}
-
-			// Check prereqs (by slug via progress tracking)
-			// Skip complex check for now — lesson IDs vs slugs mismatch
-
-			return {
-				...n,
-				isCompleted,
-				isLocked,
-				lockedReason,
-				children: annotateTree(n.children || [])
-			};
-		});
-	}
-
-	const annotatedTree = annotateTree(tree);
-
-	// Flatten lessons for CSV export / linear list (backward compat)
-	function flattenLessons(nodes: any[]): any[] {
-		let result: any[] = [];
-		for (const n of nodes) {
-			if (n.type === 'lesson') {
-				result.push({
-					id: n.id,
-					title: n.title,
-					slug: n.slug,
-					orderIndex: n.order_index,
-					durationMinutes: n.duration_min || 30,
-					isOptional: n.is_optional === 1,
-					contentType: 'text',
-					isCompleted: n.isCompleted,
-					isLocked: n.isLocked,
-					lockedReason: n.lockedReason,
-					sectionTitle: null as string | null
-				});
-			}
-			result = result.concat(flattenLessons(n.children || []));
+	// Build the flat lesson list directly from the lessons table.
+	const lessons = (lessonRows || []).map((l: any) => {
+		const isCompleted = completedSlugs.has(l.slug);
+		let isLocked = false;
+		let lockedReason = '';
+		if (l.unlock_days && daysSinceStart < l.unlock_days) {
+			isLocked = true;
+			lockedReason = `Terbuka pada hari ke-${l.unlock_days} (${Math.ceil(l.unlock_days - daysSinceStart)} hari lagi)`;
 		}
-		return result;
-	}
-
-	const lessons = flattenLessons(annotatedTree);
+		return {
+			id: l.id,
+			title: l.title,
+			slug: l.slug,
+			orderIndex: l.order_index,
+			durationMinutes: l.duration_minutes || 30,
+			isOptional: l.is_optional === 1,
+			contentType: l.block_type || 'text',
+			isCompleted,
+			isLocked,
+			lockedReason,
+			sectionTitle: null as string | null
+		};
+	});
 
 	const completedCount = lessons.filter((l: any) => l.isCompleted).length;
 	const totalCount = lessons.length;
 	const progress = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+	// No section blocks exist in current data (type CHECK blocks 'section'),
+	// so tree stays empty and the page renders the weeklyLessons list.
+	const tree: any[] = [];
 
 	// Group into weeks (~4 lessons per week)
 	const weeklyLessons: { week: number; lessons: any[] }[] = [];
@@ -177,7 +124,7 @@ export async function load({ params, platform, request, locals }: { params: { of
 			level: offering.level,
 			status: offering.status
 		},
-		tree: annotatedTree,
+		tree,
 		lessons,
 		weeklyLessons,
 		progress: { completed: completedCount, total: totalCount, percentage: progress },
