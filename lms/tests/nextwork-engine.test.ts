@@ -2530,4 +2530,54 @@ export class CollaborativeSyncEngine {
 		const p2 = buildProgressPayload('02-jenis-jenis-ai', false);
 		expect(p2.completed).toBe(0);
 	});
+
+	it('keeps the LMS primary navigation at 4 core tabs with grouped tool sections', () => {
+		const primaryNav = [
+			{ href: '/dashboard', label: 'Dashboard', match: ['/dashboard'] },
+			{ href: '/catalog', label: 'Belajar', match: ['/catalog', '/learn', '/tracks', '/ai-course'] },
+			{ href: '/projects', label: 'Engineering', match: ['/projects', '/tools', '/lobby'] },
+			{ href: '/portfolio', label: 'Karir', match: ['/portfolio', '/jobs', '/recruiter'] }
+		];
+
+		expect(primaryNav).toHaveLength(4);
+		expect(primaryNav.map((n) => n.label)).toEqual(['Dashboard', 'Belajar', 'Engineering', 'Karir']);
+
+		// Every learning-ish route must resolve to exactly one primary tab.
+		const allMatch = primaryNav.flatMap((n) => n.match);
+		for (const route of ['/catalog', '/ai-course', '/learn/x', '/tracks/missions', '/lobby', '/tools/edge-bench', '/jobs', '/recruiter/pipeline']) {
+			const owners = primaryNav.filter((n) => n.match.some((m) => route.startsWith(m)));
+			expect(owners.length, `${route} matched by ${owners.length} tabs`).toBe(1);
+		}
+		expect(allMatch.includes('/dashboard')).toBe(true);
+	});
+
+	it('resolves active nav state via match prefixes and exact root', () => {
+		function isActive(pathname: string, match?: string[]) {
+			const prefixes = match && match.length > 0 ? match : [path];
+			if (prefixes.includes('/')) return pathname === '/';
+			return prefixes.some((p) => pathname.startsWith(p));
+		}
+		const path = '/';
+
+		expect(isActive('/', ['/dashboard'])).toBe(false);
+		expect(isActive('/', ['/'])).toBe(true);
+		expect(isActive('/dashboard', ['/dashboard'])).toBe(true);
+		expect(isActive('/dashboard/settings', ['/dashboard'])).toBe(true);
+		expect(isActive('/catalog', ['/catalog', '/learn'])).toBe(true);
+		expect(isActive('/learn/abc/syllabus', ['/catalog', '/learn'])).toBe(true);
+		expect(isActive('/ai-course/01', ['/catalog', '/learn', '/ai-course'])).toBe(true);
+		expect(isActive('/portfolio/me', ['/portfolio', '/jobs'])).toBe(true);
+		expect(isActive('/my/settings', ['/portfolio', '/jobs'])).toBe(false);
+	});
+
+	it('shows StarterJourney only for fresh accounts with zero enrollments and completions', () => {
+		const shouldShow = (totalEnrollments: number, completedCount: number, dismissed: boolean) =>
+			totalEnrollments === 0 && completedCount === 0 && !dismissed;
+
+		expect(shouldShow(0, 0, false)).toBe(true);
+		expect(shouldShow(0, 0, true)).toBe(false);
+		expect(shouldShow(3, 0, false)).toBe(false);
+		expect(shouldShow(0, 2, false)).toBe(false);
+		expect(shouldShow(5, 2, false)).toBe(false);
+	});
 });

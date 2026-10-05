@@ -6,6 +6,7 @@
 	import ContinueLearning from '$lib/components/dashboard/ContinueLearning.svelte';
 	import DeadlinesWidget from '$lib/components/dashboard/DeadlinesWidget.svelte';
 	import RecentActivity from '$lib/components/dashboard/RecentActivity.svelte';
+	import StarterJourney from '$lib/components/dashboard/StarterJourney.svelte';
 	import Skeleton from '$lib/components/ui/Skeleton.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -35,6 +36,9 @@
 		{totalEnrollments}
 		{averageProgress}
 	/>
+
+	<!-- 3-Step Starter Journey (fresh accounts only) -->
+	<StarterJourney {totalEnrollments} {completedCount} />
 
 	<!-- Today's Focus Mission Companion -->
 	<DailyMissionWidget />

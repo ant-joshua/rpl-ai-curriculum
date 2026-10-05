@@ -51,47 +51,69 @@
 			];
 		}
 		const nav = [
-			{ href: auth.isLoggedIn || user.isLoggedIn ? '/dashboard' : '/', icon: 'home', label: 'Dashboard' },
-			{ href: '/tracks', icon: 'compass', label: 'Career Tracks' },
-			{ href: '/projects', icon: 'rocket', label: 'Labs & Projects' },
-			{ href: '/catalog', icon: 'book', label: 'Courses' },
-			{ href: '/portfolio', icon: 'award', label: 'Showcase Hub' },
-			{ href: '/my/profile', icon: 'user', label: 'My Space' },
+			{ href: auth.isLoggedIn || user.isLoggedIn ? '/dashboard' : '/', icon: 'home', label: 'Dashboard', match: ['/dashboard'] },
+			{ href: '/catalog', icon: 'book', label: 'Belajar', match: ['/catalog', '/learn', '/tracks', '/ai-course', '/module', '/exercises', '/flashcards', '/planner', '/aiedu', '/tutor', '/explore/learnlists'] },
+			{ href: '/projects', icon: 'rocket', label: 'Engineering', match: ['/projects', '/tools', '/whiteboard', '/create', '/lobby', '/challenges', '/drills'] },
+			{ href: '/portfolio', icon: 'award', label: 'Karir', match: ['/portfolio', '/jobs', '/recruiter', '/my/certificates', '/certificates', '/badges', '/verify', '/explore/digest'] },
 		];
 		if (isAdmin) {
-			nav.push({ href: '/admin', icon: 'shield', label: 'Admin Ops' });
+			nav.push({ href: '/admin', icon: 'shield', label: 'Admin Ops', match: ['/admin'] });
 		}
 		return nav;
 	});
 
-	const secondaryTools = [
-		{ href: '/jobs', icon: 'briefcase', label: 'Bursa Kerja (PoW)' },
-		{ href: '/lobby', icon: 'users', label: 'Pair Programming Lobby' },
-		{ href: '/tools/edge-bench', icon: 'zap', label: 'Edge Benchmark Lab' },
-		{ href: '/tools/arch-canvas', icon: 'layers', label: 'Edge Arch Canvas' },
-		{ href: '/challenges/take-home', icon: 'terminal', label: 'Take-Home Simulator' },
-		{ href: '/recruiter/pipeline', icon: 'briefcase', label: 'Recruiter ATS' },
-		{ href: '/explore/digest', icon: 'book', label: 'Weekly PoW Digest' },
-		{ href: '/tracks/missions', icon: 'check-square', label: 'Daily Mission Hub' },
-		{ href: '/explore/learnlists', icon: 'compass', label: 'Explore LearnLists' },
-		{ href: '/whiteboard', icon: 'layers', label: 'Whiteboard & Simulator' },
-		{ href: '/create', icon: 'sparkles', label: 'AI Lab Builder' },
-		{ href: '/ai-course', icon: 'graduation-cap', label: 'AI Course (21 Modul)' },
-		{ href: '/tutor', icon: 'robot', label: 'AI Tutor Socratic' },
-		{ href: '/aiedu', icon: 'sparkles', label: 'AIEdu Studio' },
-		{ href: '/exercises', icon: 'dumbbell', label: 'Latihan Soal & Kuis' },
-		{ href: '/flashcards', icon: 'layers', label: 'Spaced Flashcards' },
-		{ href: '/planner', icon: 'calendar', label: 'Study Planner' },
-		{ href: '/my/messages', icon: 'message-square', label: 'Messages & Chat' },
-		{ href: '/my/certificates', icon: 'award', label: 'Sertifikat & Badges' },
-		{ href: '/my/settings', icon: 'settings', label: 'Pengaturan Akun' },
+	// Collapsible Tools & Apps — grouped, kept out of the 4 core tabs.
+	const toolGroups = [
+		{
+			label: 'Belajar',
+			items: [
+				{ href: '/tracks', icon: 'compass', label: 'Career Tracks' },
+				{ href: '/ai-course', icon: 'graduation-cap', label: 'AI Course (41 Modul)' },
+				{ href: '/exercises', icon: 'dumbbell', label: 'Latihan Soal & Kuis' },
+				{ href: '/flashcards', icon: 'layers', label: 'Spaced Flashcards' },
+				{ href: '/planner', icon: 'calendar', label: 'Study Planner' },
+				{ href: '/tutor', icon: 'robot', label: 'AI Tutor Socratic' },
+				{ href: '/aiedu', icon: 'sparkles', label: 'AIEdu Studio' },
+				{ href: '/explore/learnlists', icon: 'compass', label: 'Explore LearnLists' },
+				{ href: '/tracks/missions', icon: 'check-square', label: 'Daily Mission Hub' },
+			],
+		},
+		{
+			label: 'Engineering',
+			items: [
+				{ href: '/lobby', icon: 'users', label: 'Pair Programming Lobby' },
+				{ href: '/tools/edge-bench', icon: 'zap', label: 'Edge Benchmark Lab' },
+				{ href: '/tools/arch-canvas', icon: 'layers', label: 'Edge Arch Canvas' },
+				{ href: '/challenges/take-home', icon: 'terminal', label: 'Take-Home Simulator' },
+				{ href: '/whiteboard', icon: 'layers', label: 'Whiteboard & Simulator' },
+				{ href: '/create', icon: 'sparkles', label: 'AI Lab Builder' },
+			],
+		},
+		{
+			label: 'Karir',
+			items: [
+				{ href: '/jobs', icon: 'briefcase', label: 'Bursa Kerja (PoW)' },
+				{ href: '/recruiter/pipeline', icon: 'briefcase', label: 'Recruiter ATS' },
+				{ href: '/explore/digest', icon: 'book', label: 'Weekly PoW Digest' },
+				{ href: '/my/certificates', icon: 'award', label: 'Sertifikat & Badges' },
+			],
+		},
+		{
+			label: 'Akun',
+			items: [
+				{ href: '/my/profile', icon: 'user', label: 'My Space' },
+				{ href: '/my/messages', icon: 'message-square', label: 'Messages & Chat' },
+				{ href: '/my/settings', icon: 'settings', label: 'Pengaturan Akun' },
+			],
+		},
 	];
+	const toolItems = $derived(toolGroups.flatMap((g) => g.items));
 
 	let showTools = $state(false);
 
 	$effect(() => {
 		if (!browser) return;
-		if (secondaryTools.some((t) => $page.url.pathname.startsWith(t.href))) {
+		if (toolItems.some((t) => $page.url.pathname.startsWith(t.href))) {
 			showTools = true;
 		}
 	});
@@ -117,9 +139,10 @@
 		sidebarOpen = !sidebarOpen;
 	}
 
-	function isActive(path: string) {
-		if (path === '/') return $page.url.pathname === '/';
-		return $page.url.pathname.startsWith(path);
+	function isActive(path: string, match?: string[]) {
+		const prefixes = match && match.length > 0 ? match : [path];
+		if (prefixes.includes('/')) return $page.url.pathname === '/';
+		return prefixes.some((p) => $page.url.pathname.startsWith(p));
 	}
 
 	if (browser) {
@@ -397,14 +420,11 @@
 						href={link.href}
 						onclick={closeSidebar}
 						class="nav-item"
-						class:active={isActive(link.href)}
+						class:active={isActive(link.href, link.match)}
 					>
 						<Icon name={link.icon} size={18} />
 						<span class="nav-item-label">{link.label}</span>
-						{#if link.href === '/my/profile' && dmUnread > 0}
-							<span class="nav-badge dm-badge">{dmUnread}</span>
-						{/if}
-						{#if isActive(link.href)}
+						{#if isActive(link.href, link.match)}
 							<span class="nav-active-indicator"></span>
 						{/if}
 					</a>
@@ -426,19 +446,24 @@
 
 					{#if showTools}
 						<div class="tools-list" transition:slide={{ duration: 150 }}>
-							{#each secondaryTools as tool}
-								<a
-									href={tool.href}
-									onclick={closeSidebar}
-									class="nav-item tool-item"
-									class:active={isActive(tool.href)}
-								>
-									<Icon name={tool.icon} size={16} />
-									<span class="nav-item-label">{tool.label}</span>
-									{#if tool.href === '/my/messages' && dmUnread > 0}
-										<span class="nav-badge dm-badge">{dmUnread}</span>
-									{/if}
-								</a>
+							{#each toolGroups as group}
+								<div class="tool-group">
+									<span class="tool-group-label">{group.label}</span>
+									{#each group.items as tool}
+										<a
+											href={tool.href}
+											onclick={closeSidebar}
+											class="nav-item tool-item"
+											class:active={isActive(tool.href)}
+										>
+											<Icon name={tool.icon} size={16} />
+											<span class="nav-item-label">{tool.label}</span>
+											{#if tool.href === '/my/messages' && dmUnread > 0}
+												<span class="nav-badge dm-badge">{dmUnread}</span>
+											{/if}
+										</a>
+									{/each}
+								</div>
 							{/each}
 						</div>
 					{/if}
